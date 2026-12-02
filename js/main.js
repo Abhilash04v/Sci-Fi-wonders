@@ -19,13 +19,14 @@ import * as alderaan from './scenes/alderaan.js';
 import * as katana from './scenes/katana.js';
 import * as deathstar from './scenes/deathstar.js';
 import * as coruscant from './scenes/coruscant.js';
+import * as founders from './scenes/founders.js';
 import * as cloudcity from './scenes/cloudcity.js';
 import * as holdo from './scenes/holdo.js';
 
 const PHASE = 3;
-const WONDERS = [zonama, centerpoint, thonboka, suncrusher, cathedral, maw, alderaan, katana, deathstar, coruscant, cloudcity, holdo];
+const WONDERS = [zonama, centerpoint, thonboka, suncrusher, cathedral, maw, alderaan, katana, deathstar, coruscant, founders, cloudcity, holdo];
 const UNSEEN = WONDERS.filter((w) => !w.meta.legend).length, LEGENDS = WONDERS.length - UNSEEN;
-const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen'];
 const word = (n) => WORDS[n] ?? String(n);
 const COUNT = word(WONDERS.length).replace(/^./, (c) => c.toUpperCase());
 const SCENES = { map: galaxy };
@@ -253,7 +254,7 @@ function showCard(meta) {
 }
 
 // ---------------------------------------------------------------- memory
-// Every scene keeps its textures and buffers on the GPU. Twelve of them is too much for a phone,
+// Every scene keeps its textures and buffers on the GPU. Thirteen of them is too much for a phone,
 // so only the map and the few most recent wonders stay loaded; the rest are rebuilt on the next visit.
 const KEEP = coarse ? 3 : 5;
 const recent = [];
