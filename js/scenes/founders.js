@@ -1,7 +1,8 @@
 // The Avenue of the Core Founders: the processional way across Coruscant's Senate Plaza.
 // Twenty-two colossi, one for each world that founded the Republic, line the road to the Great Door of the Senate.
 import * as THREE from 'three';
-import { NOISE } from '../core/glsl.js';
+import { V, UP, mulberry32, merge, ball, buildFigure, POSES, HATS, canvas, texOf, speckle, plazaCanvas, lawnCanvas, drawEmblem, patchUplight } from '../core/sculpt.js';
+import { cityUniforms, makeSkyDome, makeDayCycle, pushTower, pushJediTemple, makeSkyline, makeSkylanes, makeGlowPoints } from '../core/citysky.js';
 
 export const meta = {
   id: 'founders',
@@ -40,213 +41,13 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, k) => a + (b - a) * k;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const pairZ = (k) => Z_FAR - k * DZ;
-const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const UP = V(0, 1, 0);
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
-function mulberry32(a) {
-  return () => {
-    a |= 0; a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-// ---------------------------------------------------------------- the light through the day
-// Keyed by "hour": 0 afternoon, 1 sunset, 1.5 dusk, 2 night. el/az place the sun in degrees and radians.
-const HOURS = [
-  { h: 0, el: 34, az: -2.15, zen: '#2a62bc', hor: '#b2cbe4', sun: '#fff0dc', sunI: 2.9, sky: '#c0d6f0', gnd: '#8c7e6c', hemi: 1.1, fogD: 0.00024, glow: '#000000', night: 0, exp: 1.0 },
-  { h: 1, el: 3.2, az: -2.62, zen: '#283f7c', hor: '#ffae6e', sun: '#ff9c4c', sunI: 2.5, sky: '#ffc49c', gnd: '#6e4c3a', hemi: 0.85, fogD: 0.0003, glow: '#000000', night: 0.12, exp: 1.06 },
-  { h: 1.5, el: -6, az: -2.75, zen: '#131a46', hor: '#8e5272', sun: '#ff5a3a', sunI: 0.55, sky: '#6a5c94', gnd: '#3e2a36', hemi: 0.7, fogD: 0.00038, glow: '#2a141c', night: 0.7, exp: 1.18 },
-  { h: 2, el: -24, az: -2.75, zen: '#03061a', hor: '#191a36', sun: '#8a9cd0', sunI: 0.4, sky: '#26305a', gnd: '#3a2018', hemi: 0.55, fogD: 0.00034, glow: '#46281a', night: 1, exp: 1.3 },
-].map((k) => {
-  const o = { ...k };
-  for (const n of ['zen', 'hor', 'sun', 'sky', 'gnd', 'glow']) o[n] = new THREE.Color(k[n]);
-  return o;
+const buildStatue = (i) => buildFigure({
+  id: i, seed: 911 + i * 131, pose: POSES[i % POSES.length], hat: HATS[(i * 5 + 1) % HATS.length],
+  drape: ['mantle', 'capelet', null][i % 3], belt: i % 2 === 0,
 });
-const HOUR_NAMES = ['Afternoon', 'Sunset', 'Night'];
-const MOON = V(0.42, 0.62, 0.66).normalize();
 
 // ---------------------------------------------------------------- shaders
-const SKY_VERT = /* glsl */ `
-varying vec3 vDir;
-void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-`;
-const SKY_FRAG = /* glsl */ `
-varying vec3 vDir;
-uniform vec3 uZenith, uHorizon, uGlow, uSunDir, uSunCol, uMoonDir;
-uniform float uNight, uSunVis, uTime;
-${NOISE}
-float hash3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-void main(){
-  vec3 d = normalize(vDir);
-  float y = d.y, yy = max(y, 0.0);
-  vec3 col = mix(uHorizon, uZenith, pow(yy, 0.55));
-  col += uGlow * exp(-yy * 9.0);
-  float sd = max(dot(d, uSunDir), 0.0);
-  col += uSunCol * (pow(sd, 5.0) * 0.32 + pow(sd, 40.0) * 0.6);
-  if (y > 0.0) {
-    // a thin high deck of cloud, sunlit by day and lit orange from below by the city at night
-    vec2 p = d.xz / (y + 0.1);
-    float n = fbm3(vec3(p * 0.8 + vec2(uTime * 0.006, 0.0), 2.0)) * 0.5 + 0.5;
-    float c = smoothstep(0.5, 0.82, n) * smoothstep(0.0, 0.18, y) * (1.0 - 0.5 * smoothstep(0.5, 1.0, y));
-    vec3 cc = mix(uHorizon * 1.04 + uZenith * 0.12, uSunCol * 0.85 + uHorizon * 0.3, pow(sd, 3.0));
-    cc = mix(cc, uGlow * 2.6 + uZenith * 1.2, uNight);
-    col = mix(col, cc, c * 0.65);
-    vec3 sp = d * 180.0, cell = floor(sp);
-    float st = step(0.986, hash3(cell)) * (1.0 - smoothstep(0.0, 0.45, length(fract(sp) - 0.5)));
-    col += vec3(0.85, 0.9, 1.0) * st * uNight * smoothstep(0.08, 0.4, y) * (0.4 + hash3(cell + 3.0)) * (1.0 - c);
-    float m = dot(d, uMoonDir);
-    col += vec3(0.95, 0.92, 0.85) * (smoothstep(0.99935, 0.9996, m) * 1.4 + pow(max(m, 0.0), 160.0) * 0.1) * uNight;
-  }
-  col += uSunCol * pow(sd, 1400.0) * 30.0 * uSunVis;
-  if (y < 0.0) col = uHorizon + uGlow;
-  gl_FragColor = vec4(col, 1.0);
-}
-`;
-
-const TOWER_VERT = /* glsl */ `
-attribute float aSeed;
-varying vec3 vWP;
-varying vec3 vLocal;
-varying vec3 vN;
-varying float vSeed;
-void main(){
-  vec3 sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
-  vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
-  vWP = wp.xyz;
-  vLocal = position * sc;
-  vN = normal;
-  vSeed = aSeed;
-  gl_Position = projectionMatrix * viewMatrix * wp;
-}
-`;
-const TOWER_FRAG = /* glsl */ `
-varying vec3 vWP;
-varying vec3 vLocal;
-varying vec3 vN;
-varying float vSeed;
-uniform vec3 uSunDir, uSunCol, uSky, uFog, uGlow;
-uniform float uNight, uFogK, uTime;
-float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-void main(){
-  vec3 N = normalize(vN);
-  vec2 uv = abs(N.x) > 0.5 ? vec2(vLocal.z, vLocal.y) : vec2(vLocal.x, vLocal.y);
-  vec2 q = uv / vec2(3.4, 4.4);
-  vec2 cell = floor(q), f = fract(q);
-  float frame = step(0.22, f.x) * step(f.x, 0.78) * step(0.28, f.y) * step(f.y, 0.72);
-  float band = h21(vec2(cell.y, vSeed * 17.0 + N.x * 3.0 + N.z * 5.0));
-  float on = step(0.9 - 0.12 * uNight, h21(cell + vSeed * 91.0 + N.x * 13.0 + N.z * 29.0)) * step(0.3, band);
-  float aa = clamp(max(fwidth(q.x), fwidth(q.y)), 0.0, 1.0);
-  float win = mix(frame * on, 0.03 + 0.02 * uNight, smoothstep(0.25, 0.9, aa));
-  float glass = mix(frame, 0.55, smoothstep(0.3, 1.0, aa));
-  vec3 wall = vSeed < 0.33 ? vec3(0.2, 0.22, 0.26) : vSeed < 0.7 ? vec3(0.45, 0.47, 0.51) : vec3(0.66, 0.6, 0.52);
-  float ribs = 0.9 + 0.1 * step(0.5, fract(uv.x / 9.0));
-  vec3 col = wall * ribs * (uSunCol * max(dot(N, uSunDir), 0.0) * 0.5 + uSky * 0.42);
-  col = mix(col, uSky * 0.5 + uSunCol * 0.04, glass * 0.3 * (1.0 - uNight));
-  vec3 warm = mix(vec3(1.0, 0.76, 0.46), vec3(0.62, 0.8, 1.0), step(0.82, vSeed));
-  col *= 1.0 - 0.6 * uNight;
-  col += warm * win * uNight * 1.25;
-  if (N.y > 0.5) {
-    col = wall * 0.25 * (uSky * 0.5 + uSunCol * 0.3);
-    float blink = step(0.5, fract(uTime * 0.6 + vSeed * 5.0));
-    col += vec3(1.0, 0.16, 0.1) * step(0.7, vSeed) * blink * uNight * 3.0 * (1.0 - smoothstep(1.0, 3.0, length(vLocal.xz)));
-  }
-  float dist = length(vWP - cameraPosition);
-  float fog = 1.0 - exp(-pow(dist * uFogK, 2.0));
-  float low = smoothstep(-30.0, -560.0, vWP.y);
-  col = mix(col, uFog + uGlow * (0.4 + low), clamp(max(fog, low * 0.96), 0.0, 1.0));
-  gl_FragColor = vec4(col, 1.0);
-}
-`;
-
-const LANE = /* glsl */ `
-attribute vec4 aLane;    // kind (0 along z, 1 along x, 2 a ring), offset or radius, height, speed
-attribute float aPhase;
-uniform float uTime;
-vec3 lanePos(out vec3 f){
-  float s = aPhase * 4000.0 + uTime * aLane.w;
-  float dir = sign(aLane.w);
-  if (aLane.x < 0.5) { f = vec3(0.0, 0.0, dir); return vec3(aLane.y, aLane.z, mod(s, 4000.0) - 1600.0); }
-  if (aLane.x < 1.5) { f = vec3(dir, 0.0, 0.0); return vec3(mod(s, 4000.0) - 2000.0, aLane.z, aLane.y); }
-  float ang = s / aLane.y;
-  f = vec3(-sin(ang), 0.0, cos(ang)) * dir;
-  return vec3(cos(ang) * aLane.y, aLane.z, sin(ang) * aLane.y);
-}
-`;
-const SPEEDER_VERT = /* glsl */ `
-${LANE}
-uniform vec3 uSunDir, uSunCol, uSky;
-uniform float uNight, uFogK;
-varying vec3 vCol;
-varying float vFog;
-void main(){
-  vec3 f;
-  vec3 base = lanePos(f);
-  vec3 r = normalize(cross(f, vec3(0.0, 1.0, 0.0)));
-  vec3 p = base + r * position.x + vec3(0.0, position.y, 0.0) + f * position.z;
-  vec3 n = normalize(r * normal.x + vec3(0.0, normal.y, 0.0) + f * normal.z);
-  vec4 mv = viewMatrix * vec4(p, 1.0);
-  gl_Position = projectionMatrix * mv;
-  vec3 paint = mix(vec3(0.55, 0.56, 0.6), vec3(0.78, 0.6, 0.32), step(0.7, fract(aPhase * 7.3)));
-  paint = mix(paint, vec3(0.62, 0.16, 0.12), step(0.9, fract(aPhase * 3.1)));
-  vCol = paint * (uSunCol * max(dot(n, uSunDir), 0.0) * 0.6 + uSky * 0.4) * (1.0 - 0.8 * uNight);
-  vCol += (position.z > 2.4 ? vec3(1.0, 0.92, 0.8) : position.z < -2.4 ? vec3(1.0, 0.2, 0.1) : vec3(0.0)) * uNight * 2.0;
-  vFog = 1.0 - exp(-pow(length(mv.xyz) * uFogK, 2.0));
-}
-`;
-const SPEEDER_FRAG = /* glsl */ `
-uniform vec3 uFog;
-varying vec3 vCol;
-varying float vFog;
-void main(){ gl_FragColor = vec4(mix(vCol, uFog, vFog), 1.0); }
-`;
-const TRAIL_VERT = /* glsl */ `
-${LANE}
-uniform float uNight, uFogK, uH;
-varying vec3 vCol;
-void main(){
-  vec3 f;
-  vec3 p = lanePos(f);
-  vec4 mv = viewMatrix * vec4(p, 1.0);
-  gl_Position = projectionMatrix * mv;
-  gl_PointSize = clamp(16.0 * projectionMatrix[1][1] * uH / -mv.z, 1.0, 22.0);
-  float fog = exp(-pow(length(mv.xyz) * uFogK, 2.0));
-  vCol = mix(vec3(1.0, 0.86, 0.66), vec3(1.0, 0.3, 0.18), step(0.5, fract(aPhase * 11.0))) * uNight * fog * 1.3;
-}
-`;
-
-const GLOW_VERT = /* glsl */ `
-attribute float aIdx;
-attribute float aKind;
-attribute float aSize;
-attribute vec3 aCol;
-uniform float uLit[${FOUNDERS}];
-uniform float uNight, uTime, uH, uDoor;
-varying vec3 vCol;
-void main(){
-  float on;
-  int i = int(aIdx + 0.5);
-  if (aKind < 0.5) on = uLit[i] * (0.3 + 0.7 * uNight);
-  else if (aKind < 1.5) on = uNight;
-  else if (aKind < 2.5) on = uLit[i] * (0.75 + 0.25 * sin(uTime * 11.0 + aIdx * 5.0)) * (0.45 + 0.55 * uNight);
-  else if (aKind < 3.5) on = uDoor;
-  else on = uNight * step(0.55, fract(uTime * 0.55));
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  gl_Position = projectionMatrix * mv;
-  gl_PointSize = on > 0.001 ? clamp(aSize * projectionMatrix[1][1] * uH / -mv.z, 1.0, 256.0) : 0.0;
-  vCol = aCol * on;
-}
-`;
-const GLOW_FRAG = /* glsl */ `
-varying vec3 vCol;
-void main(){
-  float d = length(gl_PointCoord - 0.5);
-  float a = 1.0 - smoothstep(0.0, 0.5, d);
-  gl_FragColor = vec4(vCol * (a * a * 0.8 + pow(a, 8.0) * 1.5), 1.0);
-}
-`;
-
 const BEAM_VERT = /* glsl */ `
 attribute float aIdx;
 uniform float uLit[${FOUNDERS}];
@@ -351,201 +152,6 @@ varying vec3 vCol;
 void main(){ float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(vCol * (1.0 - smoothstep(0.1, 0.5, d)), 1.0); }
 `;
 
-// ---------------------------------------------------------------- geometry helpers
-function merge(list, id = -1) {
-  let nv = 0, ni = 0;
-  for (const g of list) { nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
-  const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), idx = new Uint32Array(ni);
-  let vo = 0, io = 0;
-  for (const g of list) {
-    if (!g.attributes.normal) g.computeVertexNormals();
-    const n = g.attributes.position.count;
-    pos.set(g.attributes.position.array, vo * 3);
-    nrm.set(g.attributes.normal.array, vo * 3);
-    if (g.index) { const a = g.index.array; for (let k = 0; k < a.length; k++) idx[io + k] = a[k] + vo; io += a.length; }
-    else { for (let k = 0; k < n; k++) idx[io + k] = vo + k; io += n; }
-    vo += n;
-    g.dispose();
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
-  out.setIndex(new THREE.BufferAttribute(idx, 1));
-  if (id >= 0) out.setAttribute('aIdx', new THREE.BufferAttribute(new Float32Array(nv).fill(id), 1));
-  return out;
-}
-const orient = (g, a, b) => {
-  const d = b.clone().sub(a).normalize();
-  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d));
-  return g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-};
-function limb(a, b, r) {
-  const len = a.distanceTo(b);
-  const g = new THREE.CapsuleGeometry(r, Math.max(0.0001, len), 3, 10);
-  orient(g, a, b);
-  return g;
-}
-function tube(a, b, r0, r1, seg = 12, open = false) {
-  const g = new THREE.CylinderGeometry(r1, r0, a.distanceTo(b), seg, 1, open);
-  orient(g, a, b);
-  return g;
-}
-function ball(c, rx, ry = rx, rz = rx, seg = 14) {
-  return new THREE.SphereGeometry(1, seg, Math.max(6, Math.round(seg * 0.7))).scale(rx, ry, rz).translate(c.x, c.y, c.z);
-}
-/** A draped surface of revolution with an oval section and vertical folds. prof rows: [y, radius, fold]. */
-function shell(prof, { segs = 56, depth = 0.62, seed = 0, a0 = Math.PI, a1 = Math.PI * 3, wx = 1 } = {}) {
-  const rows = prof.length, cols = segs + 1;
-  const pos = new Float32Array(rows * cols * 3);
-  let o = 0;
-  for (const [y, r, f] of prof) {
-    for (let j = 0; j < cols; j++) {
-      const a = a0 + (a1 - a0) * (j / segs);
-      const k = 1 + f * (0.62 * Math.sin(a * 9 + seed) + 0.38 * Math.sin(a * 16 + seed * 2.7));
-      pos[o++] = Math.sin(a) * r * k * wx; pos[o++] = y; pos[o++] = Math.cos(a) * r * k * depth;
-    }
-  }
-  const idx = [];
-  for (let i = 0; i < rows - 1; i++) for (let j = 0; j < segs; j++) {
-    const a = i * cols + j, b = a + cols;
-    idx.push(a, a + 1, b, b, a + 1, b + 1);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
-
-// ---------------------------------------------------------------- the founders themselves
-const ROBE = [
-  [0.0, 0.205, 0.1], [0.025, 0.207, 0.1], [0.07, 0.199, 0.09], [0.15, 0.186, 0.08], [0.25, 0.173, 0.066],
-  [0.35, 0.161, 0.05], [0.44, 0.151, 0.036], [0.51, 0.142, 0.024], [0.565, 0.134, 0.014], [0.62, 0.139, 0.01],
-  [0.68, 0.147, 0.009], [0.73, 0.151, 0.007], [0.765, 0.147, 0.004], [0.79, 0.132, 0.002], [0.81, 0.104, 0],
-  [0.828, 0.066, 0], [0.845, 0.042, 0], [0.87, 0.036, 0], [0.885, 0.034, 0],
-];
-const MANTLE = [
-  [0.0, 0.232, 0.15], [0.1, 0.222, 0.14], [0.3, 0.198, 0.11], [0.5, 0.181, 0.08], [0.65, 0.175, 0.05],
-  [0.74, 0.172, 0.025], [0.785, 0.16, 0.01], [0.81, 0.13, 0], [0.826, 0.1, 0],
-];
-const CAPELET = [[0.655, 0.192, 0.07], [0.7, 0.181, 0.05], [0.75, 0.17, 0.02], [0.785, 0.155, 0.005], [0.81, 0.124, 0], [0.832, 0.082, 0]];
-const POSES = ['staff', 'orb', 'sword', 'torch', 'tablet', 'folded', 'welcome', 'oath'];
-const HATS = ['bare', 'hood', 'crown', 'mitre', 'rays', 'circlet'];
-
-function buildStatue(i) {
-  const rnd = mulberry32(911 + i * 131);
-  const pose = POSES[i % POSES.length], hat = HATS[(i * 5 + 1) % HATS.length];
-  const wx = 0.95 + rnd() * 0.12, seed = rnd() * 6.28, foldK = 0.75 + rnd() * 0.5;
-  const P = (prof) => prof.map(([y, r, f]) => [y, r, f * foldK]);
-  const parts = [shell(P(ROBE), { segs: 64, depth: 0.62, seed, wx })];
-  if (i % 3 === 0) parts.push(shell(P(MANTLE), { segs: 40, depth: 0.68, seed: seed + 1, wx, a0: Math.PI - 1.35, a1: Math.PI + 1.35 }));
-  if (i % 3 === 1) parts.push(shell(P(CAPELET), { segs: 48, depth: 0.66, seed: seed + 2, wx }));
-  if (i % 2 === 0) parts.push(new THREE.TorusGeometry(1, 0.075, 6, 40).rotateX(Math.PI / 2).scale(0.137 * wx, 0.137, 0.137 * 0.63).translate(0, 0.565, 0));
-
-  const hy = 0.912;
-  parts.push(ball(V(0, hy, 0.002), 0.05, 0.066, 0.056, 18));
-  parts.push(ball(V(0, hy - 0.006, 0.053), 0.011, 0.019, 0.013, 8));          // the nose, so the face reads
-  parts.push(ball(V(0, hy - 0.052, 0.03), 0.03, 0.018, 0.02, 10));            // the chin and jaw
-
-  const shR = V(0.128 * wx, 0.758, -0.004), shL = V(-0.128 * wx, 0.758, -0.004);
-  const arm = (sh, el, ha, sleeve = true) => {
-    parts.push(limb(sh, el, 0.032));
-    if (sleeve) {
-      parts.push(tube(el, el.clone().lerp(ha, 0.86), 0.036, 0.062, 14, true));
-      parts.push(limb(el, ha, 0.023));
-    } else parts.push(limb(el, ha, 0.026));
-    parts.push(ball(ha, 0.026));
-  };
-  const down = (s) => [V(s * 0.172 * wx, 0.6, 0.012), V(s * 0.178 * wx, 0.452, 0.04)];
-  let torch = null;
-  switch (pose) {
-    case 'staff':
-      arm(shR, V(0.18 * wx, 0.62, 0.04), V(0.21, 0.6, 0.15));
-      arm(shL, V(-0.17 * wx, 0.6, 0.05), V(-0.05, 0.69, 0.1));
-      parts.push(limb(V(0.21, 0.02, 0.15), V(0.21, 1.15, 0.15), 0.011));
-      parts.push(new THREE.TorusGeometry(0.04, 0.008, 6, 20).translate(0.21, 1.2, 0.15));
-      parts.push(ball(V(0.21, 1.2, 0.15), 0.018));
-      break;
-    case 'orb':
-      arm(shR, V(0.17 * wx, 0.6, 0.05), V(0.055, 0.64, 0.16));
-      arm(shL, V(-0.17 * wx, 0.6, 0.05), V(-0.055, 0.64, 0.16));
-      parts.push(ball(V(0, 0.68, 0.175), 0.055, 0.055, 0.055, 18));
-      parts.push(new THREE.TorusGeometry(0.075, 0.006, 6, 32).rotateX(1.2).rotateZ(0.3).translate(0, 0.68, 0.175));
-      break;
-    case 'sword':
-      arm(shR, V(0.165 * wx, 0.59, 0.05), V(0.022, 0.565, 0.17));
-      arm(shL, V(-0.165 * wx, 0.59, 0.05), V(-0.022, 0.565, 0.17));
-      parts.push(ball(V(0, 0.595, 0.175), 0.018));
-      parts.push(limb(V(0, 0.58, 0.175), V(0, 0.525, 0.175), 0.01));
-      parts.push(new THREE.BoxGeometry(0.15, 0.016, 0.03).translate(0, 0.518, 0.175));
-      parts.push(new THREE.BoxGeometry(0.036, 0.44, 0.009).translate(0, 0.29, 0.175));
-      parts.push(new THREE.ConeGeometry(0.0255, 0.06, 4).rotateZ(Math.PI).rotateY(Math.PI / 4).scale(1, 1, 0.25).translate(0, 0.04, 0.175));
-      break;
-    case 'torch': {
-      arm(shR, V(0.19 * wx, 0.9, 0.02), V(0.16, 1.07, 0.04), false);
-      arm(shL, ...down(-1));
-      parts.push(limb(V(0.16, 1.03, 0.04), V(0.16, 1.15, 0.04), 0.012));
-      parts.push(new THREE.CylinderGeometry(0.038, 0.013, 0.05, 14).translate(0.16, 1.17, 0.04));
-      torch = V(0.16, 1.21, 0.04);
-      break;
-    }
-    case 'tablet':
-      arm(shR, ...down(1));
-      arm(shL, V(-0.165 * wx, 0.6, 0.04), V(-0.075, 0.655, 0.125));
-      parts.push(new THREE.BoxGeometry(0.12, 0.16, 0.014).rotateX(-0.22).rotateZ(0.18).translate(-0.055, 0.685, 0.14));
-      break;
-    case 'folded':
-      arm(shR, V(0.175 * wx, 0.6, 0.05), V(-0.03, 0.6, 0.125));
-      arm(shL, V(-0.175 * wx, 0.6, 0.05), V(0.03, 0.59, 0.13));
-      break;
-    case 'welcome':
-      arm(shR, V(0.175 * wx, 0.6, 0.05), V(0.19, 0.6, 0.2));
-      arm(shL, V(-0.175 * wx, 0.6, 0.05), V(-0.19, 0.6, 0.2));
-      parts.push(ball(V(0.195, 0.606, 0.225), 0.03, 0.01, 0.04), ball(V(-0.195, 0.606, 0.225), 0.03, 0.01, 0.04));
-      break;
-    case 'oath':
-      arm(shR, V(0.18 * wx, 0.64, 0.06), V(0.19, 0.83, 0.1));
-      parts.push(ball(V(0.19, 0.865, 0.1), 0.026, 0.042, 0.012));
-      arm(shL, V(-0.172 * wx, 0.6, 0.02), V(-0.18, 0.47, 0.06));
-      parts.push(tube(V(-0.18, 0.47, -0.02), V(-0.18, 0.47, 0.14), 0.018, 0.018, 12));
-      break;
-  }
-
-  switch (hat) {
-    case 'bare':
-      parts.push(ball(V(0, hy + 0.028, -0.01), 0.046, 0.05, 0.05, 14));
-      break;
-    case 'hood':
-      parts.push(new THREE.SphereGeometry(1, 26, 14, Math.PI / 2 + 0.8, Math.PI * 2 - 1.6, 0, 2.3).scale(0.073, 0.09, 0.078).translate(0, hy + 0.006, -0.014));
-      break;
-    case 'crown':
-      parts.push(new THREE.TorusGeometry(0.054, 0.009, 6, 28).rotateX(Math.PI / 2).scale(1, 1, 1.08).translate(0, hy + 0.038, 0.002));
-      for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * Math.PI * 2;
-        parts.push(new THREE.ConeGeometry(0.009, 0.045, 6).translate(Math.sin(a) * 0.054, hy + 0.064, Math.cos(a) * 0.058));
-      }
-      break;
-    case 'mitre':
-      parts.push(new THREE.CylinderGeometry(0.026, 0.049, 0.13, 18).translate(0, hy + 0.1, -0.004));
-      parts.push(new THREE.TorusGeometry(0.05, 0.007, 6, 28).rotateX(Math.PI / 2).translate(0, hy + 0.04, 0));
-      break;
-    case 'rays':
-      parts.push(new THREE.TorusGeometry(0.052, 0.007, 6, 28).rotateX(Math.PI / 2).translate(0, hy + 0.03, 0));
-      for (let k = 0; k < 9; k++) {
-        const a = -1.35 + (k / 8) * 2.7, d = V(Math.sin(a), Math.cos(a), 0);
-        const base = V(0, hy + 0.01, -0.035).addScaledVector(d, 0.07);
-        parts.push(tube(base, base.clone().addScaledVector(d, 0.09), 0.007, 0.0015, 5));
-      }
-      break;
-    case 'circlet':
-      parts.push(ball(V(0, hy + 0.03, -0.012), 0.047, 0.055, 0.052, 14));
-      parts.push(new THREE.TorusGeometry(0.051, 0.006, 6, 28).rotateX(Math.PI / 2).translate(0, hy + 0.026, 0));
-      parts.push(ball(V(0, hy + 0.03, 0.054), 0.012, 0.014, 0.008, 8));
-      break;
-  }
-  return { geo: merge(parts, i), torch };
-}
-
 function buildPedestal() {
   const box = (w, h, d, y) => new THREE.BoxGeometry(w, h, d).translate(0, y + h / 2, 0);
   const p = [box(21, 1.6, 21, 0), box(19, 1.4, 19, 1.6), box(16.5, 4, 16.5, 3), box(12.4, 18.4, 12.4, 7)];
@@ -555,34 +161,6 @@ function buildPedestal() {
 }
 
 // ---------------------------------------------------------------- painted surfaces
-function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
-function texOf(c, { repeat = [1, 1], aniso = 1, srgb = true } = {}) {
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(repeat[0], repeat[1]);
-  t.anisotropy = aniso;
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-function speckle(g, w, h, n, rnd, a = 0.05) {
-  for (let i = 0; i < n; i++) {
-    g.fillStyle = rnd() < 0.5 ? `rgba(0,0,0,${a})` : `rgba(255,255,255,${a})`;
-    g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 2);
-  }
-}
-
-function plazaCanvas(rnd) {
-  const [c, g] = canvas(512, 512);
-  g.fillStyle = '#857d71'; g.fillRect(0, 0, 512, 512);
-  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
-    g.fillStyle = `hsl(36, ${7 + rnd() * 6}%, ${64 + rnd() * 9}%)`;
-    g.fillRect(x * 64 + 1, y * 64 + 1, 62, 62);
-  }
-  speckle(g, 512, 512, 9000, rnd, 0.06);
-  g.fillStyle = '#6f675c'; g.fillRect(0, 0, 512, 4); g.fillRect(0, 0, 4, 512);
-  return c;
-}
-
 /** The causeway, one 32-unit length of its full 128-unit width: a map and its gold inlay. */
 function pavingCanvases(rnd) {
   const [c, g] = canvas(1024, 256), [e, ge] = canvas(1024, 256);
@@ -628,14 +206,6 @@ function pavingCanvases(rnd) {
   return [c, e];
 }
 
-function lawnCanvas(rnd) {
-  const [c, g] = canvas(128, 128);
-  g.fillStyle = '#4a733f'; g.fillRect(0, 0, 128, 128);
-  g.fillStyle = '#537d47'; g.fillRect(0, 0, 64, 128);
-  speckle(g, 128, 128, 2500, rnd, 0.08);
-  return c;
-}
-
 function panelCanvas() {
   const [c, g] = canvas(256, 256);
   const grd = g.createLinearGradient(0, 0, 0, 256);
@@ -656,52 +226,6 @@ function windowCanvas(rnd) {
     g.fillRect(x + 3, 6, 10, 20);
   }
   return c;
-}
-
-function drawEmblem(g, cx, cy, R, rnd, color) {
-  g.save();
-  g.translate(cx, cy);
-  g.strokeStyle = g.fillStyle = color;
-  g.lineWidth = R * 0.08;
-  g.beginPath(); g.arc(0, 0, R * 0.9, 0, Math.PI * 2); g.stroke();
-  const n = 3 + Math.floor(rnd() * 7), rot = rnd() * Math.PI;
-  const kind = Math.floor(rnd() * 8);
-  g.rotate(rot);
-  const disc = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
-  if (kind === 0) {                       // a sunburst
-    disc(0, 0, R * 0.22);
-    for (let k = 0; k < n * 2; k++) { g.rotate(Math.PI / n); g.beginPath(); g.moveTo(-R * 0.05, R * 0.3); g.lineTo(0, R * 0.74); g.lineTo(R * 0.05, R * 0.3); g.fill(); }
-  } else if (kind === 1) {                // rings around a world
-    g.lineWidth = R * 0.06;
-    for (let k = 1; k <= 3; k++) { g.beginPath(); g.arc(0, 0, R * 0.2 * k, 0, Math.PI * 2); g.stroke(); }
-    disc(0, 0, R * 0.1);
-  } else if (kind === 2) {                // a star
-    g.beginPath();
-    for (let k = 0; k <= n * 2; k++) { const a = (k / (n * 2)) * Math.PI * 2, r = k % 2 ? R * 0.3 : R * 0.72; g.lineTo(Math.sin(a) * r, Math.cos(a) * r); }
-    g.fill();
-  } else if (kind === 3) {                // a crescent and a moon
-    g.save();
-    g.beginPath(); g.arc(0, 0, R * 0.55, 0, Math.PI * 2); g.clip();
-    g.beginPath(); g.arc(0, 0, R * 0.55, 0, Math.PI * 2); g.arc(R * 0.22, -R * 0.1, R * 0.5, 0, Math.PI * 2); g.fill('evenodd');
-    g.restore();
-    disc(R * 0.38, -R * 0.05, R * 0.12);
-  } else if (kind === 4) {                // a ringed planet
-    disc(0, 0, R * 0.34);
-    g.lineWidth = R * 0.07; g.beginPath(); g.ellipse(0, 0, R * 0.7, R * 0.2, 0, 0, Math.PI * 2); g.stroke();
-  } else if (kind === 5) {                // worlds in orbit
-    disc(0, 0, R * 0.18);
-    g.lineWidth = R * 0.04; g.beginPath(); g.arc(0, 0, R * 0.52, 0, Math.PI * 2); g.stroke();
-    for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2; disc(Math.sin(a) * R * 0.52, Math.cos(a) * R * 0.52, R * 0.09); }
-  } else if (kind === 6) {                // chevrons
-    g.lineWidth = R * 0.11;
-    for (let k = 0; k < 3; k++) { const y = R * (0.38 - k * 0.3); g.beginPath(); g.moveTo(-R * 0.45, y + R * 0.18); g.lineTo(0, y - R * 0.12); g.lineTo(R * 0.45, y + R * 0.18); g.stroke(); }
-  } else {                                // a spoked wheel
-    g.lineWidth = R * 0.07;
-    g.beginPath(); g.arc(0, 0, R * 0.6, 0, Math.PI * 2); g.stroke();
-    disc(0, 0, R * 0.16);
-    for (let k = 0; k < n; k++) { g.rotate((Math.PI * 2) / n); g.fillRect(-R * 0.035, R * 0.16, R * 0.07, R * 0.44); }
-  }
-  g.restore();
 }
 
 function emblemAtlas() {
@@ -755,39 +279,6 @@ function sealCanvases(rnd) {
 }
 
 // ---------------------------------------------------------------- material patches
-/** Floodlights at the founders' feet, faked in the shader: brightest low and on the side facing the avenue. */
-function patchUplight(mat, U, hScale, key) {
-  mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uLit = U.lit; sh.uniforms.uUpGain = U.upGain; sh.uniforms.uUpCol = U.upCol;
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>
-attribute float aIdx;
-uniform float uLit[${FOUNDERS}];
-varying float vUpLit;
-varying float vUpH;
-varying vec3 vUpN;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-vUpLit = uLit[int(aIdx + 0.5)];
-vUpH = position.y * ${hScale.toFixed(5)};
-vUpN = normal;`);
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>
-uniform float uUpGain;
-uniform vec3 uUpCol;
-varying float vUpLit;
-varying float vUpH;
-varying vec3 vUpN;`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-{
-  vec3 un = normalize(vUpN);
-  float face = max(dot(un, normalize(vec3(0.0, -0.55, 1.0))), 0.0) * 0.85 + max(-un.y, 0.0) * 0.3 + 0.1;
-  float fall = 0.5 + 0.7 * (1.0 - smoothstep(0.0, 1.05, vUpH));
-  totalEmissiveRadiance += uUpCol * diffuseColor.rgb * vUpLit * uUpGain * face * fall;
-}`);
-  };
-  mat.customProgramCacheKey = () => key;
-}
-
 /** The gold inlay down the causeway: lights run along it toward the Senate. */
 function patchRun(mat, U) {
   mat.onBeforeCompile = (sh) => {
@@ -818,23 +309,14 @@ export function create(app) {
   const rnd = mulberry32(5501);
   scene.fog = new THREE.FogExp2('#c3d5e6', 0.0003);
 
-  const litArr = new Float32Array(FOUNDERS);
-  const U = {
-    lit: { value: litArr }, upGain: { value: 0 }, upCol: { value: new THREE.Color('#ffd6a0').multiplyScalar(2.1) },
-    night: { value: 0 }, time: { value: 0 }, H: { value: 500 }, door: { value: 0 },
-    sunDir: { value: V(0, 1, 0) }, skySun: { value: V(0, 1, 0) }, sunCol: { value: new THREE.Color() }, skySunCol: { value: new THREE.Color() },
-    sky: { value: new THREE.Color() }, fog: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, fogK: { value: 0.0003 },
-    zen: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, moon: { value: MOON.clone() }, sunVis: { value: 1 },
+  const U = Object.assign(cityUniforms(FOUNDERS), {
+    upGain: { value: 0 }, upCol: { value: new THREE.Color('#ffd6a0').multiplyScalar(2.1) },
     run: { value: 1300 }, runGlow: { value: 0 }, runHead: { value: 0 }, runBase: { value: 0.06 },
-    light: { value: new THREE.Color() },
-  };
+  });
+  const litArr = U.lit.value;
 
   // ================================================================ sky and light
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(4000, 48, 24), new THREE.ShaderMaterial({
-    vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthTest: false, depthWrite: false,
-    uniforms: { uZenith: U.zen, uHorizon: U.hor, uGlow: U.glow, uSunDir: U.skySun, uSunCol: U.skySunCol, uMoonDir: U.moon, uNight: U.night, uSunVis: U.sunVis, uTime: U.time },
-  }));
-  sky.renderOrder = -100; sky.frustumCulled = false;
+  const sky = makeSkyDome(U);
   scene.add(sky);
 
   const hemi = new THREE.HemisphereLight('#c0d6f0', '#8c7e6c', 1.1);
@@ -987,7 +469,7 @@ export function create(app) {
   const pedGeo = buildPedestal();
   pedGeo.setAttribute('aIdx', new THREE.InstancedBufferAttribute(new Float32Array(FOUNDERS).map((_, i) => i), 1));
   const pedMat = new THREE.MeshStandardMaterial({ color: '#5d5a58', roughness: 0.42, metalness: 0.12 });
-  patchUplight(pedMat, U, 1 / PED, 'founders-ped');
+  patchUplight(pedMat, U, 1 / PED, 'founders-ped', FOUNDERS);
   const peds = new THREE.InstancedMesh(pedGeo, pedMat, FOUNDERS);
   peds.castShadow = peds.receiveShadow = true;
   const goldMat = new THREE.MeshStandardMaterial({ color: '#c9a25a', roughness: 0.32, metalness: 0.55, emissive: '#5a3c10', emissiveIntensity: 0.2 });
@@ -1002,7 +484,7 @@ export function create(app) {
   const plaques = new THREE.InstancedMesh(plaqueGeo, plaqueMat, FOUNDERS);
 
   const statueMat = new THREE.MeshStandardMaterial({ color: '#d8d0c2', roughness: 0.74, metalness: 0.04, side: THREE.DoubleSide });
-  patchUplight(statueMat, U, 1, 'founders-statue');
+  patchUplight(statueMat, U, 1, 'founders-statue', FOUNDERS);
   const statues = [];
   const glowPts = [];   // x, y, z, idx, kind, size, r, g, b
   const glow = (p, idx, kind, size, col) => { const c = new THREE.Color(col); glowPts.push(p.x, p.y, p.z, idx, kind, size, c.r, c.g, c.b); };
@@ -1051,24 +533,7 @@ export function create(app) {
   for (let k = 0; k < 200; k++) { const a = (k / 200) * Math.PI * 2; glow(V(Math.sin(a) * (PX0 - 3), 4, PZC + Math.cos(a) * (PZ0 - 3)), 0, 1, 6, '#ffe1b4'); }
   glow(V(0, TERRACE + DOOR_H * 0.55, DOOR_Z - 6), 0, 3, 80, '#ffcf8f');
   glow(V(0, DOME_C + DOME_H + 6, 0), 0, 4, 14, '#ff3a24');
-  const glowGeo = new THREE.BufferGeometry();
-  {
-    const n = glowPts.length / 9, P = new Float32Array(n * 3), I = new Float32Array(n), K = new Float32Array(n), S = new Float32Array(n), C = new Float32Array(n * 3);
-    for (let j = 0; j < n; j++) {
-      const o = j * 9;
-      P.set(glowPts.slice(o, o + 3), j * 3); I[j] = glowPts[o + 3]; K[j] = glowPts[o + 4]; S[j] = glowPts[o + 5]; C.set(glowPts.slice(o + 6, o + 9), j * 3);
-    }
-    glowGeo.setAttribute('position', new THREE.BufferAttribute(P, 3));
-    glowGeo.setAttribute('aIdx', new THREE.BufferAttribute(I, 1));
-    glowGeo.setAttribute('aKind', new THREE.BufferAttribute(K, 1));
-    glowGeo.setAttribute('aSize', new THREE.BufferAttribute(S, 1));
-    glowGeo.setAttribute('aCol', new THREE.BufferAttribute(C, 3));
-  }
-  const glows = new THREE.Points(glowGeo, new THREE.ShaderMaterial({
-    vertexShader: GLOW_VERT, fragmentShader: GLOW_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uLit: U.lit, uNight: U.night, uTime: U.time, uH: U.H, uDoor: U.door },
-  }));
-  glows.frustumCulled = false;
+  const glows = makeGlowPoints(U, glowPts, FOUNDERS);
   scene.add(glows);
 
   // ================================================================ the Garden of Justice and the Garden of Equality
@@ -1190,95 +655,35 @@ export function create(app) {
     if (laneX.some((lx) => Math.abs(Math.abs(x) - lx) < 55) || laneZ.some((lz) => Math.abs(z - lz) < 55)) continue;
     if (Math.abs(Math.hypot(x, z) - 910) < 80) continue;
     if (Math.hypot(x + 1500, z + 1350) < 260) continue;   // room for the Jedi Temple
-    const w = 50 + rnd() * 110, d = 50 + rnd() * 110, far = clamp((r - 1.2) / 1.4, 0, 1);
-    let top = 40 + Math.pow(rnd(), 2) * (260 + 620 * far) + (rnd() < 0.07 + 0.08 * far ? 520 : 0);
-    towerList.push([x, z, w, -720, top, d]);
-    // setbacks: most towers step in once or twice on the way up
-    let tw = w, td = d;
-    for (let k = 0; k < 2 && rnd() < 0.55; k++) {
-      tw *= 0.55 + rnd() * 0.25; td *= 0.55 + rnd() * 0.25;
-      const h = 30 + rnd() * 200;
-      towerList.push([x, z, tw, top, top + h, td]);
-      top += h;
-    }
-    if (rnd() < 0.18) towerList.push([x, z, 4 + rnd() * 4, top, top + 40 + rnd() * 90, 4 + rnd() * 4]);
+    pushTower(towerList, rnd, x, z, clamp((r - 1.2) / 1.4, 0, 1));
   }
-  // the Jedi Temple: a stepped ziggurat crowned with five spires
-  const TX = -1500, TZ = -1350;
-  [[330, -720, 70], [280, 70, 140], [230, 140, 205], [180, 205, 262]].forEach(([w, y0, y1]) => towerList.push([TX, TZ, w, y0, y1, w]));
-  towerList.push([TX, TZ, 30, 262, 620, 30], [TX, TZ, 9, 620, 690, 9]);
-  for (const ox of [-62, 62]) for (const oz of [-62, 62]) towerList.push([TX + ox, TZ + oz, 18, 262, 470, 18], [TX + ox, TZ + oz, 6, 470, 520, 6]);
-  const towerGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-  const seeds = new Float32Array(towerList.length);
-  towerGeo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1));
-  const towers = new THREE.InstancedMesh(towerGeo, new THREE.ShaderMaterial({
-    vertexShader: TOWER_VERT, fragmentShader: TOWER_FRAG,
-    uniforms: { uSunDir: U.sunDir, uSunCol: U.sunCol, uSky: U.sky, uFog: U.fog, uGlow: U.glow, uNight: U.night, uFogK: U.fogK, uTime: U.time },
-  }), towerList.length);
-  {
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
-    towerList.forEach(([x, z, w, y0, y1, d], i) => { towers.setMatrixAt(i, m4.compose(V(x, y0, z), q, V(w, y1 - y0, d))); seeds[i] = rnd(); });
-  }
-  towers.frustumCulled = false;
+  pushJediTemple(towerList, -1500, -1350);
+  const towers = makeSkyline(U, towerList, rnd);
   scene.add(towers);
 
   // skylanes: past the plaza, around the Senate, never over the avenue
   const lanes = [];
   for (const s of [-1, 1]) lanes.push([0, s * 560, 230, s * 44], [0, s * 600, 252, -s * 40], [0, s * 700, 330, s * 56]);
   lanes.push([1, -840, 290, 50], [1, -840, 312, -46], [1, 1900, 262, 44], [1, 1900, 284, -50], [2, 880, 400, 40], [2, 940, 420, -42]);
-  const PER = 36, NS = lanes.length * PER;
-  const laneA = new Float32Array(NS * 4), phaseA = new Float32Array(NS);
-  lanes.forEach((l, i) => { for (let k = 0; k < PER; k++) { laneA.set([l[0], l[1] + (Math.random() - 0.5) * 6, l[2] + (Math.random() - 0.5) * 5, l[3] * (0.9 + Math.random() * 0.2)], (i * PER + k) * 4); phaseA[i * PER + k] = Math.random(); } });
-  const spGeo = merge([new THREE.BoxGeometry(2.2, 1, 5.4).translate(0, 0, 0), new THREE.BoxGeometry(1.4, 0.6, 1.8).translate(0, 0.7, 0.5), new THREE.BoxGeometry(4.6, 0.2, 1.4).translate(0, 0, -1.8)]);
-  spGeo.setAttribute('aLane', new THREE.InstancedBufferAttribute(laneA, 4));
-  spGeo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phaseA, 1));
-  const speeders = new THREE.InstancedMesh(spGeo, new THREE.ShaderMaterial({
-    vertexShader: SPEEDER_VERT, fragmentShader: SPEEDER_FRAG,
-    uniforms: { uTime: U.time, uSunDir: U.sunDir, uSunCol: U.sunCol, uSky: U.sky, uNight: U.night, uFogK: U.fogK, uFog: U.fog },
-  }), NS);
-  speeders.frustumCulled = false;
-  const trailGeo = new THREE.BufferGeometry();
-  trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NS * 3), 3));
-  trailGeo.setAttribute('aLane', new THREE.BufferAttribute(laneA, 4));
-  trailGeo.setAttribute('aPhase', new THREE.BufferAttribute(phaseA, 1));
-  const trails = new THREE.Points(trailGeo, new THREE.ShaderMaterial({
-    vertexShader: TRAIL_VERT, fragmentShader: GLOW_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uTime: U.time, uNight: U.night, uFogK: U.fogK, uH: U.H },
-  }));
-  trails.frustumCulled = false;
+  const { speeders, trails } = makeSkylanes(U, lanes);
   scene.add(speeders, trails);
 
   // ================================================================ state
   const lit = new Float32Array(FOUNDERS), litGoal = new Float32Array(FOUNDERS), pulse = new Float32Array(FOUNDERS);
-  let hour = 0, hourGoal = 0, hourRate = 0.32;
   let runZ = 1300, runGoal = 1300, runGlow = 0, head = 0, finale = 0, finaleGoal = 0;
   let lighting = false, lightTok = 0;
   let door = 0, doorGoal = 0, doorCloseAt = Infinity;
   let walk = null, yawOff = 0, pitchOff = 0, lastLook = -10;
-  const lastL = V(0, 1, 0);
-  const env = { el: 0, az: 0, zen: new THREE.Color(), hor: new THREE.Color(), sun: new THREE.Color(), sky: new THREE.Color(), gnd: new THREE.Color(), glow: new THREE.Color(), sunI: 0, hemi: 0, fogD: 0, night: 0, exp: 1 };
+  const day = makeDayCycle({ scene, renderer, U, sun, hemi });
+  const env = day.env;
   const tmpA = V(0, 0, 0), tmpB = V(0, 0, 0), look = V(0, 0, 0), S1 = V(1, 1, 1), M4 = new THREE.Matrix4();
-  const tmpC = new THREE.Color();
   let kicked = false;
 
-  function evalHour(h) {
-    let a = HOURS[0], b = HOURS[HOURS.length - 1];
-    for (let i = 0; i < HOURS.length - 1; i++) if (h >= HOURS[i].h && h <= HOURS[i + 1].h) { a = HOURS[i]; b = HOURS[i + 1]; break; }
-    const k = b.h > a.h ? clamp((h - a.h) / (b.h - a.h), 0, 1) : 0;
-    for (const n of ['el', 'az', 'sunI', 'hemi', 'fogD', 'night', 'exp']) env[n] = lerp(a[n], b[n], k);
-    for (const n of ['zen', 'hor', 'sun', 'sky', 'gnd', 'glow']) env[n].copy(a[n]).lerp(b[n], k);
-  }
-  const dirOf = (el, az, out) => {
-    const e = THREE.MathUtils.degToRad(el);
-    return out.set(Math.cos(e) * Math.sin(az), Math.sin(e), Math.cos(e) * Math.cos(az));
-  };
-
   const litCount = () => { let n = 0; for (let i = 0; i < FOUNDERS; i++) n += litGoal[i] > 0.5 ? 1 : 0; return n; };
-  const hourName = () => HOUR_NAMES[hourGoal];
   function readout() {
     if (walk) return;
     const n = litCount();
-    app.readout(`${n ? `${n} of 22 founders lit` : 'Twenty-two founders, eleven a side'} · ${hourName()}`);
+    app.readout(`${n ? `${n} of 22 founders lit` : 'Twenty-two founders, eleven a side'} · ${day.name()}`);
   }
 
   function setLit(i, on, chime = true) {
@@ -1303,10 +708,10 @@ export function create(app) {
     const tok = ++lightTok;
     lighting = true;
     app.action('light', { verb: 'Lighting…' });
-    if (hour < 1.75) {
-      setHour(2, 0.55);
+    if (day.hour < 1.75) {
+      day.set(2, 0.55);
       app.toast('Night falls over the Senate District.', 2.6);
-      while (hour < 1.72 && hourGoal === 2 && tok === lightTok) await app.wait(0.05);
+      while (day.hour < 1.72 && day.goal === 2 && tok === lightTok) await app.wait(0.05);
     }
     if (tok !== lightTok) return;
     runZ = runGoal = CZ1 + 20; runGlow = 1; head = 1;
@@ -1334,11 +739,10 @@ export function create(app) {
     readout();
   }
 
-  function setHour(goal, rate = 0.32) { hourGoal = goal; hourRate = rate; }
   function cycleHour() {
-    setHour((hourGoal + 1) % 3, 0.32);
-    app.sound.chime(hourGoal === 2 ? 0 : hourGoal === 1 ? 2 : 4, 220, 0.1);
-    app.toast(['Afternoon. The sun stands high over the Senate District.', 'Sunset. The founders throw their shadows down the avenue.', 'Night. The city never goes dark.'][hourGoal], 2.6);
+    day.set((day.goal + 1) % 3);
+    app.sound.chime(day.goal === 2 ? 0 : day.goal === 1 ? 2 : 4, 220, 0.1);
+    app.toast(['Afternoon. The sun stands high over the Senate District.', 'Sunset. The founders throw their shadows down the avenue.', 'Night. The city never goes dark.'][day.goal], 2.6);
     readout();
   }
 
@@ -1502,7 +906,7 @@ export function create(app) {
       const i = hit.object.userData.idx, on = litGoal[i] < 0.5;
       setLit(i, on);
       app.readout(`Founder ${i + 1} of 22 · ${on ? 'lit' : 'dark'}`);
-      if (on && hour < 1.2 && !this._told) { this._told = true; app.toast('Floodlights show best after dark. Change the hour to see.', 3); }
+      if (on && day.hour < 1.2 && !this._told) { this._told = true; app.toast('Floodlights show best after dark. Change the hour to see.', 3); }
       app.action('light', { verb: litCount() === FOUNDERS ? 'Dim the founders' : 'Light the founders' });
     },
     async demo(cue) {
@@ -1521,31 +925,9 @@ export function create(app) {
       U.H.value = app.height * app.px * 0.5;
 
       // the hour
-      if (hour !== hourGoal) {
-        const d = hourGoal - hour, step = hourRate * dt;
-        hour = Math.abs(d) <= step ? hourGoal : hour + Math.sign(d) * step;
-        if (!lighting && Math.floor(t * 2) !== Math.floor((t - dt) * 2)) readout();
-      }
-      evalHour(hour);
-      dirOf(env.el, env.az, U.skySun.value);
-      U.sunVis.value = smooth(-2, 1, env.el);
-      U.skySunCol.value.copy(env.sun).multiplyScalar(smooth(-14, 0, env.el));
-      const toMoon = smooth(1.42, 1.72, hour);
-      dirOf(Math.max(env.el, 3), env.az, tmpA).lerp(MOON, toMoon).normalize();
-      if (tmpA.distanceToSquared(lastL) > 1e-8) { lastL.copy(tmpA); shadowDirty = true; }
-      U.sunDir.value.copy(tmpA);
-      U.zen.value.copy(env.zen); U.hor.value.copy(env.hor); U.glow.value.copy(env.glow);
-      U.fog.value.copy(env.hor); U.fogK.value = env.fogD;
-      U.sky.value.copy(env.sky).multiplyScalar(env.hemi);
-      U.sunCol.value.copy(env.sun).multiplyScalar(env.sunI * 0.45);
-      U.night.value = env.night;
+      if (day.changing && !lighting && Math.floor(t * 2) !== Math.floor((t - dt) * 2)) readout();
+      if (day.update(dt)) shadowDirty = true;
       U.upGain.value = 0.12 + 0.88 * env.night;
-      U.light.value.copy(env.sky).multiplyScalar(env.hemi * 0.35).add(tmpC.copy(env.sun).multiplyScalar(env.sunI * 0.16));
-      scene.fog.color.copy(env.hor); scene.fog.density = env.fogD;
-      sun.color.copy(env.sun); sun.intensity = env.sunI;
-      sun.position.copy(sun.target.position).addScaledVector(tmpA, 1800);
-      hemi.color.copy(env.sky); hemi.groundColor.copy(env.gnd); hemi.intensity = env.hemi;
-      renderer.toneMappingExposure = env.exp;
       if (shadowDirty) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
 
       // the founders' lights
@@ -1580,7 +962,7 @@ export function create(app) {
       }
       atrium.visible = door > 0.001;
       atriumGlow.color.setRGB(1, 0.8, 0.56).multiplyScalar(1.1 + 1.2 * dk);
-      U.door.value = dk * (0.25 + 0.3 * env.night);
+      U.fx.value = dk * (0.25 + 0.3 * env.night);
       doorLight.intensity = dk * (0.35 + 0.55 * env.night);
 
       // people walking the avenue

@@ -101,7 +101,7 @@ function buildGalaxy() {
 const SPOTS = {
   zonama: [36, 205], centerpoint: [17, 35], thonboka: [33, 300], suncrusher: [27, 118],
   cathedral: [43, 72], maw: [38, 345], alderaan: [9, 160], katana: [24, 252],
-  deathstar: [21, 186], coruscant: [5, 320], founders: [13, 292], cloudcity: [46, 158], holdo: [44, 272],
+  deathstar: [21, 186], coruscant: [5, 320], founders: [13, 292], processional: [11, 345], cloudcity: [46, 158], holdo: [44, 272],
 };
 
 export function create(app) {

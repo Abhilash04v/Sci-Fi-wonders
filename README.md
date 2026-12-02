@@ -2,7 +2,7 @@
 
 Marvels that science fiction described in print and never put on screen, built in 3D so you can play with them.
 
-**Thirteen wonders so far**, all from Star Wars. Eight are *unseen*: the novels described them, but no film ever showed them. Five are *legends* you have seen on screen, built here so you can go places the films never took you. Every model, texture and sound is generated in code: there are no image, model or audio files.
+**Fourteen wonders so far**, all from Star Wars. Eight are *unseen*: the novels described them, but no film ever showed them. Six are *legends* you have seen on screen, built here so you can go places the films never took you. Every model, texture and sound is generated in code: there are no image, model or audio files.
 
 ### Unseen
 
@@ -24,6 +24,7 @@ Marvels that science fiction described in print and never put on screen, built i
 | **The Death Star** | A battle station the size of a small moon | Hold to charge the superlaser and watch eight beams become one. Or dive into the trench: dodge bulkheads and turret fire, and fire your torpedoes into the exhaust port when the targeting computer turns red. |
 | **Coruscant** | A city that covers a whole planet | See the night side glitter from orbit, then dive into the city and weave through stacked lanes of traffic at dusk. Let night fall. Hold to speed up. |
 | **The Avenue of the Core Founders** | The processional way to the Galactic Senate, lined with a colossus for each of the twenty-two worlds that founded the Republic | Light the founders at nightfall and watch the light run pair by pair down the avenue to the Senate, or tap one statue to light it alone. Approach the Senate and the durasteel Great Door slides open. Turn the hour from afternoon to sunset to night. |
+| **The Processional Way** | The broad avenue and ceremonial staircase that lead to the Jedi Temple, with statues of two Warrior Masters and two Sage Masters at the top of the steps and the Four Masters carved on the entrance pylons | Watch Order 66: a column of clone troopers marches up the Way and the stairs into the Temple, and the Temple burns. Climb the steps yourself, between the statues and up to the carved pylons. Tap a statue to see who it shows. |
 | **Cloud City** | A mining town floating in a gas giant's sky | Hold to turn the sun from golden hour through a pink sunset into night. Ride a cloud car around the city on its long stalk. |
 | **The Holdo Maneuver** | One cruiser's jump to lightspeed straight through a fleet | Drag to aim, hold to spool the hyperdrive, let go. Everything in the line is cut in two, in silence and slow motion. Rewind and try another line. |
 
@@ -53,14 +54,14 @@ It also works as-is on GitHub Pages. (Opening `index.html` straight from disk wi
 | Aim and launch (Maw) | Drag from the ship and let go, or arrow keys then `Space` | Drag from the ship and let go |
 | Plant flowers (Grass Paintings) | Drag across the plain | Drag across the plain |
 | Aim the cruiser (Holdo Maneuver) | Drag, or `←` `→` | Drag |
-| Light one founder (Avenue of the Core Founders) | Click a statue | Tap a statue |
-| Look around on the approach to the Senate | Drag | Drag |
+| Light one founder (Avenue of the Core Founders), or see who a statue shows (Processional Way) | Click a statue | Tap a statue |
+| Look around while walking (Avenue of the Core Founders, Processional Way) | Drag | Drag |
 | Hide the interface | `L`, or "Just look" | "Just look"; tap to bring it back |
 | Stop the tour | Any key, or "Stop tour" | Tap anywhere |
 | Next / previous wonder | `←` `→` where they are not steering, or the arrow buttons | The arrow buttons |
 | Back to the map | `Esc` or `M` | "Galaxy map" |
 
-A direct link to a wonder works too: `#zonama`, `#centerpoint`, `#thonboka`, `#suncrusher`, `#cathedral`, `#maw`, `#alderaan`, `#katana`, `#deathstar`, `#coruscant`, `#founders`, `#cloudcity`, `#holdo`.
+A direct link to a wonder works too: `#zonama`, `#centerpoint`, `#thonboka`, `#suncrusher`, `#cathedral`, `#maw`, `#alderaan`, `#katana`, `#deathstar`, `#coruscant`, `#founders`, `#processional`, `#cloudcity`, `#holdo`.
 
 ## How it is put together
 
@@ -68,8 +69,9 @@ A direct link to a wonder works too: `#zonama`, `#centerpoint`, `#thonboka`, `#s
 index.html            page shell and HUD markup
 css/style.css         HUD styling
 js/main.js            renderer, camera, input, HUD, hyperspace transitions
-js/core/              shared pieces: painted skies, planets and stars, warp streaks, orbit camera, sound
-js/scenes/            one file per place: galaxy map + the thirteen wonders
+js/core/              shared pieces: painted skies, planets and stars, warp streaks, orbit camera, sound,
+                      robed statues and stonework, Coruscant's sky, skyline and traffic
+js/scenes/            one file per place: galaxy map + the fourteen wonders
 vendor/three/         three.js r170 and its bloom post-processing (MIT)
 ```
 
