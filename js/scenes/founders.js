@@ -2,7 +2,7 @@
 // Twenty-two colossi, one for each world that founded the Republic, line the road to the Great Door of the Senate.
 import * as THREE from 'three';
 import { V, UP, mulberry32, merge, ball, buildFigure, POSES, HATS, canvas, texOf, speckle, plazaCanvas, lawnCanvas, drawEmblem, patchUplight } from '../core/sculpt.js';
-import { cityUniforms, makeSkyDome, makeDayCycle, pushTower, pushJediTemple, makeSkyline, makeSkylanes, makeGlowPoints } from '../core/citysky.js';
+import { cityUniforms, makeSkyDome, makeDayCycle, pushTower, pushJediTemple, makeSkyline, makeSkylanes, makeGlowPoints, makeUplightBeams } from '../core/citysky.js';
 
 export const meta = {
   id: 'founders',
@@ -48,34 +48,6 @@ const buildStatue = (i) => buildFigure({
 });
 
 // ---------------------------------------------------------------- shaders
-const BEAM_VERT = /* glsl */ `
-attribute float aIdx;
-uniform float uLit[${FOUNDERS}];
-varying float vY;
-varying float vLit;
-varying float vFace;
-void main(){
-  vY = position.y;
-  vLit = uLit[int(aIdx + 0.5)];
-  mat4 m = modelMatrix * instanceMatrix;
-  vec4 wp = m * vec4(position, 1.0);
-  vec3 n = normalize(mat3(m) * normal);
-  vFace = abs(dot(n, normalize(cameraPosition - wp.xyz)));
-  gl_Position = projectionMatrix * viewMatrix * wp;
-}
-`;
-const BEAM_FRAG = /* glsl */ `
-uniform vec3 uColor;
-uniform float uAmt;
-varying float vY;
-varying float vLit;
-varying float vFace;
-void main(){
-  float a = pow(1.0 - vY, 1.7) * smoothstep(0.0, 0.05, vY) * pow(vFace, 2.2) * vLit * uAmt;
-  gl_FragColor = vec4(uColor * a, 1.0);
-}
-`;
-
 const PLAQUE_VERT = /* glsl */ `
 attribute float aIdx;
 uniform float uLit[${FOUNDERS}];
@@ -488,14 +460,7 @@ export function create(app) {
   const statues = [];
   const glowPts = [];   // x, y, z, idx, kind, size, r, g, b
   const glow = (p, idx, kind, size, col) => { const c = new THREE.Color(col); glowPts.push(p.x, p.y, p.z, idx, kind, size, c.r, c.g, c.b); };
-  const beamGeo = new THREE.CylinderGeometry(9, 0.7, 1, 20, 1, true).translate(0, 0.5, 0);
-  beamGeo.setAttribute('aIdx', new THREE.InstancedBufferAttribute(new Float32Array(FOUNDERS).map((_, i) => i), 1));
-  const beamMat = new THREE.ShaderMaterial({
-    vertexShader: BEAM_VERT, fragmentShader: BEAM_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    uniforms: { uLit: U.lit, uColor: { value: new THREE.Color('#ffd9a6') }, uAmt: { value: 0 } },
-  });
-  const beams = new THREE.InstancedMesh(beamGeo, beamMat, FOUNDERS);
-  beams.frustumCulled = false;
+  const beamList = [];
   {
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), loc = new THREE.Matrix4();
     for (let i = 0; i < FOUNDERS; i++) {
@@ -521,10 +486,11 @@ export function create(app) {
       const fix = V(s * (AX - 16), CY + 0.4, z);
       glow(fix, i, 0, 9, '#ffd9a6');
       const aim = V(s * (AX - 1), CY + PED + STAT * 0.55, z);
-      const dir = aim.clone().sub(fix), len = dir.length() * 1.3;
-      beams.setMatrixAt(i, m4.compose(fix, new THREE.Quaternion().setFromUnitVectors(UP, dir.normalize()), V(1, len, 1)));
+      beamList.push({ from: fix, to: fix.clone().lerp(aim, 1.3), idx: i });
     }
   }
+  const beams = makeUplightBeams(U, beamList, FOUNDERS);
+  const beamMat = beams.material;
   scene.add(peds, bands, plaques, beams);
 
   // night lamps: the causeway's edges, the terrace ring, the plaza rim; the door's glow; the dome's beacon

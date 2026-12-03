@@ -105,13 +105,14 @@ export const HATS = ['bare', 'hood', 'crown', 'mitre', 'rays', 'circlet'];
  * pose: what the hands do; hat: what crowns the head; drape: 'mantle', 'capelet' or none.
  * Returns the merged geometry and, for a raised torch, where its flame sits.
  */
-export function buildFigure({ id = -1, seed: s0 = 1, pose = 'folded', hat = 'bare', drape = null, belt = false } = {}) {
+export function buildFigure({ id = -1, seed: s0 = 1, pose = 'folded', hat = 'bare', drape = null, belt = false, detail = 1 } = {}) {
+  const D = (n) => Math.max(8, Math.round(n * detail));
   const rnd = mulberry32(s0);
   const wx = 0.95 + rnd() * 0.12, seed = rnd() * 6.28, foldK = 0.75 + rnd() * 0.5;
   const P = (prof) => prof.map(([y, r, f]) => [y, r, f * foldK]);
-  const parts = [shell(P(ROBE), { segs: 64, depth: 0.62, seed, wx })];
-  if (drape === 'mantle') parts.push(shell(P(MANTLE), { segs: 40, depth: 0.68, seed: seed + 1, wx, a0: Math.PI - 1.35, a1: Math.PI + 1.35 }));
-  if (drape === 'capelet') parts.push(shell(P(CAPELET), { segs: 48, depth: 0.66, seed: seed + 2, wx }));
+  const parts = [shell(P(ROBE), { segs: D(64), depth: 0.62, seed, wx })];
+  if (drape === 'mantle') parts.push(shell(P(MANTLE), { segs: D(40), depth: 0.68, seed: seed + 1, wx, a0: Math.PI - 1.35, a1: Math.PI + 1.35 }));
+  if (drape === 'capelet') parts.push(shell(P(CAPELET), { segs: D(48), depth: 0.66, seed: seed + 2, wx }));
   if (belt) parts.push(new THREE.TorusGeometry(1, 0.075, 6, 40).rotateX(Math.PI / 2).scale(0.137 * wx, 0.137, 0.137 * 0.63).translate(0, 0.565, 0));
 
   const hy = 0.912;
@@ -333,8 +334,9 @@ export function drawEmblem(g, cx, cy, R, rnd, color) {
 /**
  * Floodlights at a statue's feet, faked in the shader: brightest low down and on the side facing +z.
  * Needs an aIdx attribute (per vertex or per instance) indexing U.lit, an array of `count` floats.
+ * `top` and `foot` set how bright the light is at the head and at the feet.
  */
-export function patchUplight(mat, U, hScale, key, count) {
+export function patchUplight(mat, U, hScale, key, count, { top = 0.5, foot = 1.2 } = {}) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uLit = U.lit; sh.uniforms.uUpGain = U.upGain; sh.uniforms.uUpCol = U.upCol;
     sh.vertexShader = sh.vertexShader
@@ -359,7 +361,7 @@ varying vec3 vUpN;`)
 {
   vec3 un = normalize(vUpN);
   float face = max(dot(un, normalize(vec3(0.0, -0.55, 1.0))), 0.0) * 0.85 + max(-un.y, 0.0) * 0.3 + 0.1;
-  float fall = 0.5 + 0.7 * (1.0 - smoothstep(0.0, 1.05, vUpH));
+  float fall = ${top.toFixed(3)} + ${(foot - top).toFixed(3)} * pow(1.0 - smoothstep(0.0, 1.05, vUpH), 1.6);
   totalEmissiveRadiance += uUpCol * diffuseColor.rgb * vUpLit * uUpGain * face * fall;
 }`);
   };

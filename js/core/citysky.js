@@ -195,6 +195,34 @@ void main(){
   vCol = aCol * on;
 }
 `;
+const beamVert = (count) => /* glsl */ `
+attribute float aIdx;
+uniform float uLit[${count}];
+varying float vY;
+varying float vLit;
+varying float vFace;
+void main(){
+  vY = position.y;
+  vLit = uLit[int(aIdx + 0.5)];
+  mat4 m = modelMatrix * instanceMatrix;
+  vec4 wp = m * vec4(position, 1.0);
+  vec3 n = normalize(mat3(m) * normal);
+  vFace = abs(dot(n, normalize(cameraPosition - wp.xyz)));
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`;
+const BEAM_FRAG = /* glsl */ `
+uniform vec3 uColor;
+uniform float uAmt;
+varying float vY;
+varying float vLit;
+varying float vFace;
+void main(){
+  float a = pow(1.0 - vY, 1.7) * smoothstep(0.0, 0.05, vY) * pow(vFace, 2.2) * vLit * uAmt;
+  gl_FragColor = vec4(uColor * a, 1.0);
+}
+`;
+
 export const GLOW_FRAG = /* glsl */ `
 varying vec3 vCol;
 void main(){
@@ -254,6 +282,8 @@ export function makeDayCycle({ scene, renderer, U, sun, hemi, sunReach = 1800, t
     get goal() { return st.goal; },
     get changing() { return st.hour !== st.goal; },
     set(goal, rate = 0.32) { st.goal = goal; st.rate = rate; },
+    /** Go straight to an hour, with no easing. */
+    jump(goal) { st.goal = st.hour = goal; },
     name() { return HOUR_NAMES[st.goal]; },
     update(dt) {
       if (st.hour !== st.goal) {
@@ -395,4 +425,64 @@ export function makeGlowPoints(U, pts, count) {
   }));
   glows.frustumCulled = false;
   return glows;
+}
+
+const POOL_VERT = (count) => /* glsl */ `
+attribute float aIdx;
+uniform float uLit[${count}];
+varying vec2 vUv;
+varying float vLit;
+void main(){
+  vUv = uv; vLit = uLit[int(aIdx + 0.5)];
+  gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);
+}
+`;
+const POOL_FRAG = /* glsl */ `
+uniform vec3 uColor;
+uniform float uAmt;
+varying vec2 vUv;
+varying float vLit;
+void main(){
+  float d = length(vUv - 0.5) * 2.0;
+  float a = pow(max(1.0 - d, 0.0), 2.2) * vLit * uAmt;
+  gl_FragColor = vec4(uColor * a, 1.0);
+}
+`;
+
+/** Pools of light on the ground where floodlights stand. Each is { x, y, z, r, idx }; set material.uniforms.uAmt. */
+export function makeLightPools(U, list, count, color = '#ffcf96') {
+  const geo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  geo.setAttribute('aIdx', new THREE.InstancedBufferAttribute(new Float32Array(list.map((p) => p.idx)), 1));
+  const pools = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({
+    vertexShader: POOL_VERT(count), fragmentShader: POOL_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    uniforms: { uLit: U.lit, uColor: { value: new THREE.Color(color) }, uAmt: { value: 0 } },
+  }), list.length);
+  const m4 = new THREE.Matrix4();
+  list.forEach((p, i) => pools.setMatrixAt(i, m4.makeScale(p.r, 1, p.r).setPosition(p.x, p.y + 0.06, p.z)));
+  pools.frustumCulled = false;
+  return pools;
+}
+
+/**
+ * Shafts of light from floodlights at the feet of statues, drawn as soft additive cones.
+ * Each beam is { from, to, idx, s }: it runs from its fixture to `to`, widens to 9 * s, and shines at U.lit[idx].
+ * Set the returned mesh's material.uniforms.uAmt to fade them all (more after dark).
+ */
+export function makeUplightBeams(U, list, count, color = '#ffd9a6') {
+  const geo = new THREE.CylinderGeometry(9, 0.7, 1, 20, 1, true).translate(0, 0.5, 0);
+  geo.setAttribute('aIdx', new THREE.InstancedBufferAttribute(new Float32Array(list.map((b) => b.idx)), 1));
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: beamVert(count), fragmentShader: BEAM_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uLit: U.lit, uColor: { value: new THREE.Color(color) }, uAmt: { value: 0 } },
+  });
+  const beams = new THREE.InstancedMesh(geo, mat, list.length);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), d = V(0, 0, 0), UPV = V(0, 1, 0);
+  list.forEach((b, i) => {
+    d.subVectors(b.to, b.from);
+    const len = d.length(), k = b.s ?? 1;
+    beams.setMatrixAt(i, m4.compose(b.from, q.setFromUnitVectors(UPV, d.normalize()), V(k, len, k)));
+  });
+  beams.frustumCulled = false;
+  return beams;
 }
