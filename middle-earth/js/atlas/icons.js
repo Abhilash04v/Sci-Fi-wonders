@@ -29,6 +29,11 @@ export const ICONS = {
   event:    S('M10 2a8 8 0 1 0 .01 0ZM10 6a4 4 0 1 0 .01 0', 'fill-rule="evenodd"'),
   pointer:  S('M3 10h11M10 5l5 5-5 5', 'fill="none" stroke="currentColor" stroke-width="2"'),
   spot:     S('M10 2a6 6 0 0 1 6 6c0 5-6 10-6 10S4 13 4 8a6 6 0 0 1 6-6Zm0 3.5a2.5 2.5 0 1 0 .01 0Z', 'fill-rule="evenodd"'),
+  hole:     S('M10 2a8 8 0 1 0 .01 0Zm0 2.4a5.6 5.6 0 1 1-.01 0ZM10 9.1a.9.9 0 1 0 .01 0Z', 'fill-rule="evenodd"'),
+  inn:      S('M2 9 9 3l7 6v9H2ZM7 18v-5h4v5ZM15 6h4v4h-4Z'),
+  house:    S('M2 10 10 3l8 7h-2v8H4v-8Z'),
+  bridge:   S('M1 8h18v3c-2 0-3 2-3 6h-2a4 4 0 0 0-8 0H4c0-4-1-6-3-6Z'),
+  tree:     S('M10 2c4 0 6.5 3 6.5 6.2S13.6 13 11 13v5H9v-5c-2.6 0-5.5-1.6-5.5-4.8S6 2 10 2Z'),
   walker:   S('M10 2a2.5 2.5 0 1 1-.01 0ZM8 7h4l1 5h-2l1 6h-2l-1-4-1 4H6l1-6H5Z'),
 };
 

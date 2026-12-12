@@ -8,6 +8,8 @@ import { sceneY, feetOf, FEET_PER_MILE, VEX } from './world.js';
 import { smooth } from './geom.js';
 
 export const MAX_GLOWS = 8;
+/** How many finer patches one layer of land can leave holes for. */
+export const MAX_HOLES = 12;
 
 // Uniforms every map shader shares (terrain, water, lines), so style, fog and time stay in step.
 export function makeShared() {
@@ -52,6 +54,9 @@ void main(){
 
 const FRAG = /* glsl */ `
 uniform float uTime, uStyle, uFogDensity, uFogStart, uDark, uReek, uHeat, uGrid, uGridStep, uContour;
+uniform vec4 uHoles[${MAX_HOLES}];
+uniform vec4 uPatches[${MAX_HOLES}];
+uniform float uBlurMax, uBlurReach;
 uniform vec3 uFogColor, uPaper, uInk, uSun;
 uniform vec3 uGlowPos[${MAX_GLOWS}];
 uniform vec3 uGlowCol[${MAX_GLOWS}];
@@ -79,6 +84,19 @@ float gridLine(vec2 p, float stepSize){
 }
 
 void main(){
+  // a finer patch of land is drawn here instead
+  for (int i = 0; i < ${MAX_HOLES}; i++) {
+    vec4 h = uHoles[i];
+    if (vWorld.x > h.x && vWorld.x < h.z && vWorld.z > h.y && vWorld.z < h.w) discard;
+  }
+  // how hazy: not at all on the detailed ground, more and more the further the land lies from it
+  float away = 1e6;
+  for (int i = 0; i < ${MAX_HOLES}; i++) {
+    vec4 r = uPatches[i];
+    vec2 q = max(max(r.xy - vWorld.xz, vWorld.xz - r.zw), vec2(0.0));
+    away = min(away, length(q));
+  }
+  float blur = uBlurMax * smoothstep(0.0, uBlurReach, away);
   vec3 n = normalize(vNormal);
   float ash = vM1.r, grow = vM1.g, fields = vM1.b, heat = vM1.a;
   float pits = vM2.r, marsh = vM2.g, scree = vM2.b, pale = vM2.a;
@@ -88,7 +106,7 @@ void main(){
   float d1 = snoise(vec3(xz * 0.35, 1.7)), d2 = snoise(vec3(xz * 1.6, 4.1)), d3 = snoise(vec3(xz * 6.0, 9.3));
   float detail = d1 * 0.5 + d2 * 0.3 + d3 * 0.2;
   // fine relief the one-mile grid cannot hold: rock, gullies and rubble, strongest on steep ground and close up
-  float closeK = 1.0 - smoothstep(0.03, 0.25, fwidth(xz.x));
+  float closeK = (1.0 - smoothstep(0.03, 0.25, fwidth(xz.x))) * (1.0 - blur);
   if (closeK > 0.0) {
     const float e = 0.08;
     float bx = snoise(vec3((xz + vec2(e, 0.0)) * 1.6, 4.1)), bz = snoise(vec3((xz + vec2(0.0, e)) * 1.6, 4.1));
@@ -111,6 +129,9 @@ void main(){
   col = mix(col, ashC, ash);
   col = mix(col, rock * (0.9 + 0.2 * d3), max(smoothstep(0.22, 0.55, slope) * (0.55 + 0.45 * ash), scree * 0.8));
   col = mix(col, vec3(0.42, 0.44, 0.38), pale * 0.35);
+  // snow on the high peaks (never on Mordor's ash)
+  float snow = smoothstep(8600.0, 11000.0, vFeet + d1 * 900.0) * smoothstep(0.6, 0.25, slope) * (1.0 - ash);
+  col = mix(col, vec3(0.80, 0.80, 0.84), snow * 0.9);
   // marsh pools glint
   float pool = smoothstep(0.55, 0.75, snoise(vec3(xz * 0.9, 2.0))) * marsh;
   col = mix(col, vec3(0.10, 0.12, 0.10), pool * 0.8);
@@ -121,9 +142,9 @@ void main(){
   float pr = mix(0.1, 0.36, cc.y * cc.y);
   float pit = (1.0 - smoothstep(pr * 0.5, pr, cc.x)) * present;
   float rim = smoothstep(pr * 0.95, pr * 1.1, cc.x) * (1.0 - smoothstep(pr * 1.1, pr * 1.45, cc.x)) * present;
-  float near = 1.0 - smoothstep(0.18, 0.5, fwidth(pq.x));      // too small to see: just darken the ground a little
+  float near = (1.0 - smoothstep(0.18, 0.5, fwidth(pq.x))) * (1.0 - blur);   // too small to see: just darken the ground a little
   col *= 1.0 - pits * mix(0.12, pit * 0.5 - rim * 0.16, near);
-  col *= 1.0 + detail * 0.13;
+  col *= 1.0 + detail * 0.13 * (1.0 - 0.7 * blur);
 
   // light: a low sun from the north-west, as map-makers draw it, plus the glow of fires
   vec3 L = normalize(uSun);
@@ -164,12 +185,17 @@ void main(){
   float cw = fwidth(cv);
   float contour = (1.0 - smoothstep(0.0, cw * 1.3, abs(fract(cv - 0.5) - 0.5))) * (1.0 - smoothstep(0.35, 0.8, cw));
   float index = (1.0 - smoothstep(0.0, cw * 1.6, abs(fract(cv / 5.0 - 0.5) - 0.5) * 5.0)) * (1.0 - smoothstep(0.35, 0.8, cw * 5.0));
-  pc = mix(pc, uInk, uContour * max(contour * 0.22, index * 0.4));
+  pc = mix(pc, paper * vec3(0.97, 0.97, 1.0), snow * 0.6);
+  pc = mix(pc, uInk, uContour * max(contour * 0.22, index * 0.4) * (1.0 - 0.65 * blur));
   pc = mix(pc, uInk, pits * mix(0.05, pit * 0.22, near));
   pc = mix(pc, vec3(0.62, 0.14, 0.06), clamp(heat * (0.15 + 0.75 * vein * smoothstep(0.25, 0.7, heat)), 0.0, 0.85));
   pc = mix(pc, vec3(0.45, 0.5, 0.36), marsh * 0.25 + pool * 0.3);
 
   vec3 color = mix(relief, pc, uStyle);
+  // the blurred world: paler, greyer, softer
+  vec3 haze = mix(vec3(0.30, 0.26, 0.22), uPaper * 0.93, uStyle);
+  color = mix(color, vec3(dot(color, vec3(0.3, 0.59, 0.11))), 0.45 * blur);
+  color = mix(color, haze, 0.35 * blur);
 
   // the 50-mile grid
   float gl = gridLine(xz, uGridStep) * uGrid;
@@ -214,9 +240,20 @@ varying vec3 vWorld;
 void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }
 `;
 
+/**
+ * The land, drawn at several levels of detail. `layers` runs coarsest first: [{ field, blur, blurReach }].
+ * The first covers the whole map; each later one is a patch of finer ground drawn over the coarser
+ * layers, which leave a hole where it lies. Land outside every patch is drawn hazy, up to `blur`
+ * (0..1, from the first layer) at `blurReach` miles from the nearest patch, so the eye goes to the
+ * places the story actually visits.
+ */
 export class Terrain {
-  constructor(field, shared) {
-    this.field = field;
+  constructor(layers, shared) {
+    this.layers = layers;
+    this.fields = layers.map((l) => l.field);
+    this.field = this.fields[0];
+    this.bounds = this.field.bounds;
+    this.max = Math.max(...this.fields.map((f) => f.max));
     this.shared = shared;
     this.group = new THREE.Group();
     this.uniforms = {
@@ -229,15 +266,31 @@ export class Terrain {
       uContour: { value: 1 },
       uGlowPos: { value: Array.from({ length: MAX_GLOWS }, () => new THREE.Vector3(0, 0, 0)) },
       uGlowCol: { value: Array.from({ length: MAX_GLOWS }, () => new THREE.Vector3(0, 0, 0)) },
+      // every patch of detail, for the haze that grows with distance from them
+      uPatches: { value: Array.from({ length: MAX_HOLES }, (_, i) => {
+        const b = layers[i + 1]?.field.bounds;
+        return b ? new THREE.Vector4(b.x0, b.y0, b.x1, b.y1) : new THREE.Vector4(1e7, 1e7, 1e7, 1e7);
+      }) },
+      uBlurMax: { value: layers.length > 1 ? (layers[0].blur ?? 1) : 0 },
+      uBlurReach: { value: layers[0].blurReach ?? 40 },
     };
-    this.mesh = this.#buildMesh();
-    this.group.add(this.mesh);
-    this.waters = field.lakes.map((l) => this.#buildWater(l));
-    for (const w of this.waters) this.group.add(w);
+    this.meshes = layers.map((L, i) => this.#buildMesh(L, i));
+    for (const m of this.meshes) this.group.add(m);
+    this.mesh = this.meshes[0];
+    // still water, once per lake, from the finest layer that holds it
+    const seen = new Set();
+    this.waters = [];
+    for (let i = this.fields.length - 1; i >= 0; i--) for (const lake of this.fields[i].lakes) {
+      if (seen.has(lake.id)) continue;
+      seen.add(lake.id);
+      const w = this.#buildWater(lake);
+      this.waters.push(w);
+      this.group.add(w);
+    }
   }
 
-  #buildMesh() {
-    const { nx, ny, step, bounds, feet, mat } = this.field;
+  #buildMesh(L, li) {
+    const { nx, ny, step, bounds, feet, mat } = L.field;
     const N = nx * ny;
     const pos = new Float32Array(N * 3), nor = new Float32Array(N * 3);
     const m1 = new Uint8Array(N * 4), m2 = new Uint8Array(N * 4);
@@ -270,9 +323,22 @@ export class Terrain {
     geo.setAttribute('aMat2', new THREE.BufferAttribute(m2, 4, true));
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
     geo.computeBoundingSphere();
-    const mtl = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG });
+    // holes where finer layers lie, shrunk by a cell so the two overlap a little and no crack shows
+    const holes = Array.from({ length: MAX_HOLES }, () => new THREE.Vector4(1e9, 1e9, -1e9, -1e9));
+    let h = 0;
+    for (let j = li + 1; j < this.layers.length && h < MAX_HOLES; j++) {
+      const b = this.layers[j].field.bounds;
+      if (b.x1 < bounds.x0 || b.x0 > bounds.x1 || b.y1 < bounds.y0 || b.y0 > bounds.y1) continue;
+      holes[h++].set(b.x0 + step, b.y0 + step, b.x1 - step, b.y1 - step);
+    }
+    const uniforms = { ...this.uniforms, uHoles: { value: holes } };
+    const back = this.layers.length - 1 - li;          // coarser layers sit a hair behind finer ones
+    const mtl = new THREE.ShaderMaterial({
+      uniforms, vertexShader: VERT, fragmentShader: FRAG,
+      polygonOffset: back > 0, polygonOffsetFactor: back, polygonOffsetUnits: back * 2,
+    });
     const mesh = new THREE.Mesh(geo, mtl);
-    mesh.name = 'terrain';
+    mesh.name = li ? `terrain:${L.id ?? li}` : 'terrain';
     return mesh;
   }
 
@@ -297,16 +363,23 @@ export class Terrain {
     this.uniforms.uGlowCol.value[i].set(r, g, b);
   }
 
-  feetAt(x, y) { return sampleFeet(this.field, x, y); }
-  yAt(x, y) { return sceneY(sampleFeet(this.field, x, y)); }
-  contains(x, y) { const b = this.field.bounds; return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1; }
+  /** Height in feet: from the finest layer that covers the point. */
+  feetAt(x, y) {
+    for (let i = this.fields.length - 1; i > 0; i--) {
+      const b = this.fields[i].bounds;
+      if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1) return sampleFeet(this.fields[i], x, y);
+    }
+    return sampleFeet(this.field, x, y);
+  }
+  yAt(x, y) { return sceneY(this.feetAt(x, y)); }
+  contains(x, y) { const b = this.bounds; return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1; }
 
   /** Where a ray from the camera first meets the ground, or null. Works on the height field, not the mesh. */
   raycast(ray, maxDist = 4000) {
-    const o = ray.origin, d = ray.direction, b = this.field.bounds;
+    const o = ray.origin, d = ray.direction, b = this.bounds;
     let t = 0, prev = 0;
     // start where the ray enters the map's box, if it starts outside it
-    const top = sceneY(this.field.max) + 1;
+    const top = sceneY(this.max) + 1;
     if (o.y > top) { if (d.y >= 0) return null; t = (o.y - top) / -d.y; }
     for (let n = 0; n < 1500 && t < maxDist; n++) {
       const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t;

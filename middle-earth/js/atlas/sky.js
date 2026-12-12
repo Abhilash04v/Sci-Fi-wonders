@@ -20,13 +20,15 @@ void main(){
 
 const CLOUD_VERT = /* glsl */ `
 varying vec3 vWorld;
-void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }
+varying vec2 vUv;
+void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }
 `;
 const CLOUD_FRAG = /* glsl */ `
 uniform float uTime, uAmount, uStyle, uDark, uFade;
 uniform vec2 uWind;
 uniform vec3 uGlowAt;
 varying vec3 vWorld;
+varying vec2 vUv;
 ${NOISE}
 void main(){
   vec2 p = vWorld.xz * 0.012 + uWind * uTime * 0.004;
@@ -38,10 +40,14 @@ void main(){
   c += vec3(0.55, 0.14, 0.03) * g;
   // fade near the camera so we can see through it when we fly low
   float near = smoothstep(4.0, 30.0, distance(vWorld, cameraPosition));
-  gl_FragColor = vec4(c, a * near * uFade * (1.0 - uStyle));
+  // the reek is Mordor's own: it thins out towards the edges of its sheet
+  vec2 e = abs(vUv - 0.5);
+  float edge = 1.0 - smoothstep(0.3, 0.5, max(e.x, e.y));
+  gl_FragColor = vec4(c, a * near * uFade * edge * (1.0 - uStyle));
 }
 `;
 
+/** `bounds`: the box of land the reek and cloud hang over (null for none). */
 export function makeSky(shared, bounds) {
   const group = new THREE.Group();
   const sky = new THREE.Mesh(
@@ -55,13 +61,14 @@ export function makeSky(shared, bounds) {
   sky.frustumCulled = false;
   group.add(sky);
 
+  bounds ??= { x0: 0, y0: 0, x1: 1, y1: 1 };
   const w = bounds.x1 - bounds.x0, h = bounds.y1 - bounds.y0;
   const cloudU = {
     uTime: shared.uTime, uStyle: shared.uStyle, uDark: shared.uDark,
     uAmount: { value: 0.5 }, uFade: { value: 0 }, uWind: { value: new THREE.Vector2(-1, 0.2) }, uGlowAt: { value: new THREE.Vector3(0, 0, 30) },
   };
   const cloud = new THREE.Mesh(
-    new THREE.PlaneGeometry(w * 1.6, h * 1.6, 1, 1).rotateX(-Math.PI / 2),
+    new THREE.PlaneGeometry(w * 1.5, h * 1.5, 1, 1).rotateX(-Math.PI / 2),
     new THREE.ShaderMaterial({ uniforms: cloudU, vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
   );
   cloud.position.set((bounds.x0 + bounds.x1) / 2, 11, (bounds.y0 + bounds.y1) / 2);

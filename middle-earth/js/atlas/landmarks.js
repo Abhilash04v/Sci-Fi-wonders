@@ -1,4 +1,5 @@
-// Models for the great works on the map: towers, gates, fortresses, cities, camps and fire.
+// Models for the great works on the map: towers, gates, fortresses, cities, camps and fire,
+// and the homelier things of the West: hobbit-holes, an inn, elf-houses, great trees, bridges and stones.
 //
 // They are drawn at "map symbol" scale, larger than life so they read from far above, and built
 // entirely from simple shapes. A region asks for one by name, e.g. { type: 'tower', tiers: 3 },
@@ -442,6 +443,238 @@ export const MODELS = {
         sparks.object.visible = level > 0.4 && k < 0.5;
       },
     };
+  },
+  /** Hobbit-holes dug into a green hillside, with round doors and a few lit windows; a mill or barns if asked. */
+  smials(ctx, o) {
+    const s = o.size ?? 1, n = o.holes ?? 7, houses = o.houses ?? 0;
+    const g = new THREE.Group();
+    const turf = stone('#55713a', { ink: '#5a4a2a' });
+    const door = stone('#2d5a2a', { ink: '#2e2014' });
+    const wall = stone('#cdbb92', { ink: '#5a4630' });
+    const thatch = stone('#9a7a3e', { ink: '#4a3520' });
+    let seed = o.seed ?? 3;
+    const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const lights = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 1.2 - 0.6 + (r() - 0.5) * 0.3, d = (0.35 + r() * 0.5) * s;
+      const x = Math.sin(a) * d, z = Math.cos(a) * d;
+      const y = ctx.terrain.yAt(ctx.at[0] + x, ctx.at[1] + z) - ctx.baseY;
+      const mound = new THREE.Mesh(new THREE.SphereGeometry(0.16 * s, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), turf);
+      mound.position.set(x, y, z); mound.scale.set(1.3, 0.6, 1);
+      const dr = new THREE.Mesh(new THREE.CircleGeometry(0.045 * s, 12), door);
+      dr.position.set(x, y + 0.045 * s, z + 0.155 * s);
+      g.add(mound, dr);
+      if (r() < 0.5) {
+        const l = makeGlow('#ffcf7a', 0.05 * s, { minPx: 2, opacity: 0.8 });
+        l.position.set(x + 0.08 * s, y + 0.06 * s, z + 0.15 * s); g.add(l); lights.push(l);
+      }
+    }
+    for (let i = 0; i < houses; i++) {
+      const x = (r() - 0.3) * 1.4 * s, z = (0.4 + r() * 0.7) * s;
+      const y = ctx.terrain.yAt(ctx.at[0] + x, ctx.at[1] + z) - ctx.baseY;
+      g.add(box(0.16 * s, 0.09 * s, 0.12 * s, wall, x, y, z));
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.12 * s, 0.09 * s, 4), thatch);
+      roof.position.set(x, y + 0.135 * s, z); roof.rotation.y = Math.PI / 4; g.add(roof);
+    }
+    return {
+      object: g,
+      setStatus(st) { g.visible = st !== 'absent'; },
+      update(dt, t, view) { for (const l of lights) sizeGlow(l, view); },
+      setStyle(k) { styleMaterials(g, k); for (const l of lights) l.material.opacity = 0.8 * (1 - k); },
+    };
+  },
+
+  /** An inn of three storeys round a yard, its windows lit. */
+  inn(ctx, o) {
+    const s = o.size ?? 1;
+    const g = new THREE.Group();
+    const wall = stone('#bfa883', { ink: '#5a4630' }), roof = stone('#5d4a3a', { ink: '#3b2a1a' });
+    g.add(box(0.5 * s, 0.3 * s, 0.24 * s, wall, 0, 0, 0));
+    g.add(box(0.22 * s, 0.22 * s, 0.4 * s, wall, -0.2 * s, 0, 0.26 * s));
+    const r1 = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.2 * s, 0.14 * s, 4, 1), roof);
+    r1.position.set(0, 0.37 * s, 0); r1.rotation.y = Math.PI / 4; r1.scale.set(1.8, 1, 0.9); g.add(r1);
+    const lights = [];
+    for (const [x, y] of [[-0.15, 0.1], [0, 0.18], [0.15, 0.1], [0.08, 0.22]]) {
+      const l = makeGlow('#ffc56a', 0.06 * s, { minPx: 2.5, opacity: 0.9 });
+      l.position.set(x * s, y * s, 0.13 * s); g.add(l); lights.push(l);
+    }
+    return {
+      object: g,
+      setStatus(st) { g.visible = st !== 'absent'; },
+      glow: () => ({ radius: 1.5 * s, color: [0.18, 0.12, 0.05] }),
+      update(dt, t, view) { for (const l of lights) sizeGlow(l, view, 1 + 0.08 * Math.sin(t * 3 + l.position.x * 20)); },
+      setStyle(k) { styleMaterials(g, k); for (const l of lights) l.material.opacity = 0.9 * (1 - k); },
+    };
+  },
+
+  /** A house of the Elves among trees on a valley shelf, many-windowed and lit. */
+  elfHouse(ctx, o) {
+    const s = o.size ?? 1;
+    const g = new THREE.Group();
+    const wall = stone('#e9e4d6', { ink: '#5a4630', emissive: '#fff6e0', ei: 0.06 }), roof = stone('#7d8f8a', { ink: '#3b2a1a' });
+    const leaf = stone('#3f6a3a', { ink: '#4a5a30' }), bark = stone('#6b5a48');
+    for (const [w, d, x, z, h] of [[0.7, 0.22, 0, 0, 0.18], [0.24, 0.5, -0.3, 0.3, 0.14], [0.3, 0.2, 0.35, -0.2, 0.22]]) {
+      g.add(box(w * s, h * s, d * s, wall, x * s, 0, z * s));
+      const rf = box(w * s * 1.1, 0.04 * s, d * s * 1.2, roof, x * s, h * s, z * s); g.add(rf);
+    }
+    let seed = 11;
+    const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 12; i++) {
+      const a = r() * Math.PI * 2, d = (0.6 + r() * 0.6) * s, x = Math.cos(a) * d, z = Math.sin(a) * d;
+      const y = ctx.terrain.yAt(ctx.at[0] + x, ctx.at[1] + z) - ctx.baseY;
+      g.add(prism(0.02 * s, 0.015 * s, 0.25 * s, 5, bark, x, y, z));
+      const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.1 * s, 0), leaf); c.position.set(x, y + 0.3 * s, z); g.add(c);
+    }
+    const lights = [];
+    for (let i = 0; i < 6; i++) {
+      const l = makeGlow('#fff1c8', 0.07 * s, { minPx: 3, opacity: 0.85 });
+      l.position.set((i / 5 - 0.5) * 0.6 * s, 0.1 * s, 0.12 * s); g.add(l); lights.push(l);
+    }
+    return {
+      object: g,
+      setStatus(st) { g.visible = st !== 'absent'; },
+      glow: () => ({ radius: 2.5 * s, color: [0.2, 0.19, 0.14] }),
+      update(dt, t, view) { for (const l of lights) sizeGlow(l, view); },
+      setStyle(k) { styleMaterials(g, k); for (const l of lights) l.material.opacity = 0.85 * (1 - k); },
+    };
+  },
+
+  /** Great silver-grey trees with golden crowns, lamps hung among their branches: a city in the trees. */
+  mallorn(ctx, o) {
+    const s = o.size ?? 1, n = o.trees ?? 9;
+    const g = new THREE.Group();
+    const bark = stone('#c9cfc8', { ink: '#5a4630' }), gold = stone('#d9b53a', { ink: '#7a5a20', emissive: '#5a4300', ei: 0.25 });
+    const lights = [];
+    let seed = 5;
+    const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < n; i++) {
+      const big = i === 0;
+      const a = r() * Math.PI * 2, d = big ? 0 : (0.25 + r() * 0.55) * s;
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      const y = ctx.terrain.yAt(ctx.at[0] + x, ctx.at[1] + z) - ctx.baseY;
+      const h = (big ? 0.75 : 0.4 + r() * 0.25) * s;
+      g.add(prism(0.035 * s, 0.02 * s, h, 6, bark, x, y, z));
+      for (let k = 0; k < 3; k++) {
+        const c = new THREE.Mesh(new THREE.IcosahedronGeometry((big ? 0.16 : 0.1) * s * (1 - k * 0.2), 0), gold);
+        c.position.set(x, y + h * (0.6 + k * 0.17), z); c.scale.y = 0.6; g.add(c);
+      }
+      const l = makeGlow(big ? '#fff3d0' : '#d8ffd0', (big ? 0.1 : 0.05) * s, { minPx: big ? 4 : 2, opacity: 0.9 });
+      l.position.set(x, y + h * 0.55, z); g.add(l); lights.push(l);
+    }
+    return {
+      object: g,
+      setStatus(st) { g.visible = st !== 'absent'; },
+      glow: () => ({ radius: 2.5 * s, color: [0.18, 0.17, 0.08] }),
+      update(dt, t, view) { for (const l of lights) sizeGlow(l, view, 1 + 0.1 * Math.sin(t * 1.5 + l.position.x * 9)); },
+      setStyle(k) { styleMaterials(g, k); for (const l of lights) l.material.opacity = 0.9 * (1 - k); },
+    };
+  },
+
+  /** One great tree, or a small wood of them. `kind`: 'willow' droops, anything else stands. */
+  tree(ctx, o) {
+    const s = o.size ?? 1;
+    const g = new THREE.Group();
+    const bark = stone(o.bark ?? '#5a4a3a'), leaf = stone(o.leaf ?? '#4f6a38', { ink: '#4a5a30' });
+    g.add(prism(0.06 * s, 0.035 * s, 0.32 * s, 6, bark));
+    if (o.kind === 'willow') {
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2;
+        const c = new THREE.Mesh(new THREE.ConeGeometry(0.07 * s, 0.3 * s, 5, 1, true), leaf);
+        c.position.set(Math.cos(a) * 0.13 * s, 0.24 * s, Math.sin(a) * 0.13 * s); g.add(c);
+      }
+      const top = new THREE.Mesh(new THREE.SphereGeometry(0.2 * s, 8, 5), leaf); top.position.y = 0.4 * s; top.scale.y = 0.55; g.add(top);
+    } else {
+      const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.18 * s, 0), leaf); c.position.y = 0.42 * s; g.add(c);
+    }
+    return { object: g, setStatus(st) { g.visible = st !== 'absent'; }, setStyle(k) { styleMaterials(g, k); } };
+  },
+
+  /** A stone bridge of `arches` spans, laid across a river running along z (turn it with `turn`). */
+  bridge(ctx, o) {
+    const s = o.size ?? 1, n = o.arches ?? 3;
+    const g = new THREE.Group();
+    const mtl = stone(o.color ?? '#a29a8a', { ink: '#4a3a28' });
+    const span = 0.22 * s;
+    g.add(box(span * n + 0.1 * s, 0.05 * s, 0.09 * s, mtl, 0, 0.12 * s, 0));
+    for (let i = 0; i <= n; i++) g.add(box(0.05 * s, 0.13 * s, 0.09 * s, mtl, (i - n / 2) * span, 0, 0));
+    return { object: g, setStatus(st) { g.visible = st !== 'absent'; }, setStyle(k) { styleMaterials(g, k); } };
+  },
+
+  /** A ring of broken stones on a hilltop, where a tower stood. */
+  stoneRing(ctx, o) {
+    const s = o.size ?? 1, n = o.stones ?? 14;
+    const g = new THREE.Group();
+    const mtl = stone(o.color ?? '#8d877c', { ink: '#4a3a28' });
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, h = (0.05 + ((i * 7) % 5) * 0.025) * s;
+      g.add(box(0.06 * s, h, 0.05 * s, mtl, Math.cos(a) * 0.3 * s, 0, Math.sin(a) * 0.3 * s));
+    }
+    return { object: g, setStatus(st) { g.visible = st !== 'absent'; }, setStyle(k) { styleMaterials(g, k); } };
+  },
+
+  /** A single standing stone (or a few, if `count`). */
+  standingStone(ctx, o) {
+    const s = o.size ?? 1, n = o.count ?? 1;
+    const g = new THREE.Group();
+    const mtl = stone(o.color ?? '#8a8478', { ink: '#4a3a28' });
+    for (let i = 0; i < n; i++) g.add(box(0.05 * s, (0.22 - i * 0.03) * s, 0.035 * s, mtl, (i - (n - 1) / 2) * 0.14 * s, 0, 0));
+    return { object: g, setStatus(st) { g.visible = st !== 'absent'; }, setStyle(k) { styleMaterials(g, k); } };
+  },
+
+  /** Three trolls caught by the dawn and turned to stone, one with a bird's nest behind its ear. */
+  trolls(ctx, o) {
+    const s = o.size ?? 1;
+    const g = new THREE.Group();
+    const mtl = stone('#7d776c', { ink: '#4a3a28' });
+    for (const [x, z, lean] of [[-0.18, 0, 0.3], [0.02, 0.12, -0.2], [0.2, -0.05, 0.1]]) {
+      const body = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09 * s, 0), mtl);
+      body.position.set(x * s, 0.09 * s, z * s); body.scale.set(1, 1.5, 0.9); body.rotation.z = lean; g.add(body);
+      const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.05 * s, 0), mtl);
+      head.position.set(x * s + lean * 0.06 * s, 0.24 * s, z * s); g.add(head);
+    }
+    return { object: g, setStatus(st) { g.visible = st !== 'absent'; }, setStyle(k) { styleMaterials(g, k); } };
+  },
+
+  /** Doors in a cliff, outlined in a faint silver glimmer that shows only under the stars and moon. */
+  doors(ctx, o) {
+    const s = o.size ?? 1;
+    const g = new THREE.Group();
+    const rock = stone('#5d5a55', { ink: '#3b2a1a' });
+    g.add(box(0.5 * s, 0.45 * s, 0.12 * s, rock, 0, 0, -0.05 * s));
+    const line = new THREE.Mesh(new THREE.TorusGeometry(0.13 * s, 0.006 * s, 4, 24, Math.PI), new THREE.MeshBasicMaterial({ color: '#cfe6ff' }));
+    line.position.set(0, 0.2 * s, 0.02 * s); g.add(line);
+    for (const x of [-0.13, 0.13]) g.add(new THREE.Mesh(new THREE.BoxGeometry(0.008 * s, 0.2 * s, 0.004 * s), line.material)).position.set(x * s, 0.1 * s, 0.02 * s);
+    const star = makeGlow('#dfeeff', 0.05 * s, { minPx: 3, opacity: 0.8 });
+    star.position.set(0, 0.24 * s, 0.03 * s); g.add(star);
+    return {
+      object: g,
+      setStatus(st) { g.visible = st !== 'absent'; },
+      update(dt, t, view) { sizeGlow(star, view, 1 + 0.2 * Math.sin(t * 2)); },
+      setStyle(k) { styleMaterials(g, k); star.material.opacity = 0.8 * (1 - k); line.material.color.set(k > 0.5 ? '#3b2a1a' : '#cfe6ff'); },
+    };
+  },
+
+  /** Two colossal kings of stone on either side of a river, left hands raised in warning. `gap` is the river's width. */
+  pillars(ctx, o) {
+    const s = o.size ?? 1, gap = (o.gap ?? 0.5) * s;
+    const g = new THREE.Group();
+    const mtl = stone('#8c8579', { ink: '#3b2a1a' });
+    for (const side of [-1, 1]) {
+      const k = new THREE.Group();
+      k.add(box(0.14 * s, 0.1 * s, 0.14 * s, mtl, 0, 0, 0));                       // the pedestal
+      k.add(prism(0.07 * s, 0.05 * s, 0.42 * s, 6, mtl, 0, 0.1 * s, 0));             // body
+      k.add(prism(0.035 * s, 0.04 * s, 0.07 * s, 6, mtl, 0, 0.52 * s, 0));           // helm and crown
+      k.add(spike(0.025 * s, 0.05 * s, mtl, 0, 0.59 * s, 0));
+      const arm = box(0.025 * s, 0.2 * s, 0.025 * s, mtl, 0, 0, 0);                    // the raised left hand
+      arm.position.set(-side * 0.065 * s, 0.4 * s, 0.03 * s); arm.rotation.z = side * 0.25; k.add(arm);
+      const axe = box(0.015 * s, 0.22 * s, 0.015 * s, mtl, 0, 0, 0);
+      axe.position.set(side * 0.07 * s, 0.18 * s, 0.03 * s); k.add(axe);
+      k.position.x = side * (gap / 2 + 0.08 * s);
+      const y = ctx.terrain.yAt(ctx.at[0] + k.position.x, ctx.at[1]) - ctx.baseY;
+      k.position.y = Math.max(0, y - 0.05);
+      g.add(k);
+    }
+    return { object: g, setStatus(st) { g.visible = st !== 'absent'; }, setStyle(k) { styleMaterials(g, k); } };
   },
 };
 

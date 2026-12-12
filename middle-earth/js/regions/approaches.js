@@ -2,11 +2,11 @@
 //
 // These lands belong to Gondor and Rhovanion, not to Mordor, but most of Mordor's story starts
 // out here. They are kept in a region of their own so that a later Gondor or Rhovanion region can
-// take them over without touching mordor.js. Same format as mordor.js; see the notes at its top.
+// take them over without touching mordor.js. The Anduin and the White Mountains, which run through
+// many regions, live in great-river.js and wide-world.js. Same format as mordor.js; see the notes at its top.
 
 const H = (from, to, status, extra = {}) => ({ from, to, status, ...extra });
 
-const ANDUIN = [[-34, -175], [-28, -160], [-20, -146], [-12, -132], [-4, -120], [2, -106], [6, -92], [9, -78], [12, -62], [15, -46], [17, -30], [18, -16], [17.5, -5], [15, 4], [11, 16], [8, 30], [7, 46], [9, 62], [7, 78], [2, 94], [-5, 110], [-12, 126], [-18, 142], [-24, 158], [-30, 172]];
 const ITHILIEN = [[8, -100], [44, -102], [50, -90], [52, -60], [54, -30], [56, -10], [57, 10], [58, 40], [60, 70], [52, 82], [30, 88], [10, 96], [4, 80], [8, 60], [6, 40], [10, 20], [16, 0], [18, -20], [14, -50], [10, -80]];
 const WESTLANDS = [[-40, -180], [-2, -180], [6, -100], [13, -40], [14, 6], [8, 60], [-2, 120], [-40, 180]];
 const DAGORLAD = [[0, -150], [20, -152], [40, -140], [50, -122], [44, -113], [32, -109], [16, -111], [4, -120], [-2, -135]];
@@ -17,13 +17,12 @@ const EMYN_ARNEN = [[10, 8], [18, 6], [24, 10], [24, 18], [16, 22], [9, 17]];
 
 export default {
   id: 'approaches',
-  name: 'The Approaches',
+  name: 'Ithilien and the Dagorlad',
   title: 'Ithilien, the Anduin and the Dagorlad',
   about: 'The lands on Mordor’s doorstep: green Ithilien under the Mountains of Shadow, the Great River and the White City beyond it, and in the north the Battle Plain and the Dead Marshes.',
   bounds: { x0: -30, y0: -175, x1: 60, y1: 170 },
 
   terrain: [
-    { op: 'base', feet: 450 },
     { op: 'area', poly: WESTLANDS, feet: 300, edge: 8, noise: { feet: 120, scale: 20 } },
     { op: 'ramp', poly: ITHILIEN, from: [14, 0, 140], to: [50, 0, 1300], edge: 8 },
     { op: 'hills', poly: ITHILIEN, feet: 380, scale: 7, edge: 4 },
@@ -46,29 +45,7 @@ export default {
     { op: 'paint', poly: NORTH_WASTE, channel: 'ash', value: 0.45, edge: 10, noise: 0.5 },
   ],
 
-  ranges: [
-    {
-      id: 'ered-nimrais', name: 'Ered Nimrais', kind: 'mountain', rank: 2,
-      names: [{ name: 'Ered Nimrais', lang: 'Sindarin', meaning: 'White Horn Mountains' }, { name: 'The White Mountains' }],
-      path: [[-34, 26], [-26, 15], [-18, 8], [-10, 2.5], [-5, 0.5]],
-      ridge: { feet: 8500, width: 11, rough: 0.7, profile: [1, 1, 0.95, 0.85, 0.6], taper: 4, seed: 12 },
-      labels: [{ t: 0.3, minPx: 1.2 }],
-      certainty: 'text',
-      lore: ['Only the last, eastern end of the White Mountains reaches this map: Mindolluin, at whose feet Minas Tirith stands. A later region for Gondor and Rohan will draw the rest.'],
-      sources: ['RK V.1 “Minas Tirith”'],
-    },
-  ],
-
   rivers: [
-    {
-      id: 'anduin', name: 'Anduin', kind: 'river', path: ANDUIN, width: 4.2, color: '#5c6f78',
-      carve: { width: 3.4, floor: [260, 200, 150, 90, 40, 10] },
-      names: [{ name: 'Anduin', lang: 'Sindarin', meaning: 'Long River' }, { name: 'The Great River' }],
-      labels: [{ t: 0.25, minPx: 1 }, { t: 0.72, minPx: 1.6 }],
-      certainty: 'text',
-      lore: ['The Great River, running south from the far north of Middle-earth to the Bay of Belfalas. Here it is the western moat of Ithilien and of Gondor’s defence against Mordor, crossed at Osgiliath and guarded at the isle of Cair Andros.'],
-      sources: ['FR II.9 “The Great River”'],
-    },
     {
       id: 'morgulduin', name: 'Morgulduin', kind: 'river', path: [[54, -6.5], [50, -6], [45, -5.5], [39, -5], [33, -3.5], [27, -1], [22, 1.5], [16.5, 3]], width: 2.2, color: '#6f7d64',
       carve: { width: 2.2, floor: [1800, 1300, 950, 720, 500, 320, 180, 80] },
@@ -326,8 +303,6 @@ export default {
   ],
 
   pointers: [
-    { id: 'rauros', at: [-16, -170], text: '↖ Emyn Muil and Rauros' },
-    { id: 'rohan', at: [-22, -60], text: '← Anórien and Rohan' },
     { id: 'pelargir', at: [-20, 150], text: '↙ Pelargir and the Sea' },
     { id: 'harondor', at: [30, 156], text: 'Harondor ↓' },
   ],

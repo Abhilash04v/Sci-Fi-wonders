@@ -11,7 +11,7 @@
 //           ramp   { poly, edge, from:[x,y,ft], to:[x,y,ft] } a district that slopes evenly from one point to another
 //           hills  { poly, feet, scale, edge, ridged }        broken, hilly ground
 //   relief ridge  { path, feet, width, rough, asym, profile, taper, freq }  a mountain range along a line
-//           cone   { at, base:{radius,feet}, cone:{radius,feet}, crater:{radius,depth} }  a volcano
+//           cone   { at, base:{radius,feet}, cone:{radius,feet}, crater:{radius,depth} }  a volcano, or a hill (any part may be left out)
 //           ranges and cones are merged by taking the higher, so where two ranges meet they join, not stack
 //   finish carve  { path, width, floor }                     a valley, pass or river bed cut down to `floor` feet
 //           lake   { poly, level, depth, shore }             still water: the ground is pressed below `level`
@@ -40,6 +40,7 @@ export function buildHeightfield({ bounds, step = 1, ops = [], seed = 7 }) {
 
   // Visit every sample inside a box (in miles), clipped to the grid.
   function each(box, fn) {
+    if (box.x1 < bounds.x0 || box.x0 > bounds.x1 || box.y1 < bounds.y0 || box.y0 > bounds.y1) return;   // nothing of it here
     const i0 = clamp(Math.floor((box.x0 - bounds.x0) / step), 0, nx - 1), i1 = clamp(Math.ceil((box.x1 - bounds.x0) / step), 0, nx - 1);
     const j0 = clamp(Math.floor((box.y0 - bounds.y0) / step), 0, ny - 1), j1 = clamp(Math.ceil((box.y1 - bounds.y0) / step), 0, ny - 1);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) fn(j * nx + i, X(i), Y(j));
@@ -141,14 +142,14 @@ export function buildHeightfield({ bounds, step = 1, ops = [], seed = 7 }) {
 
     cone(op) {
       const [cx, cy] = op.at, B = op.base, C = op.cone, K = op.crater;
-      const R = Math.max(B?.radius ?? 0, C.radius);
+      const R = Math.max(B?.radius ?? 0, C?.radius ?? 0);
       each({ x0: cx - R, y0: cy - R, x1: cx + R, y1: cy + R }, (k, x, y) => {
         const d = Math.hypot(x - cx, y - cy);
         const ang = Math.atan2(y - cy, x - cx);
         const gully = 1 + 0.1 * noise.n2(Math.cos(ang) * 3 + 9, Math.sin(ang) * 3 + d * 0.35);   // lava gullies down the flanks
         let h = 0;
         if (B && d < B.radius) { const s = 1 - d / B.radius; h += B.feet * s * s * (3 - 2 * s) * gully; }   // the broad base
-        if (d < C.radius) { const u = d / C.radius; h += C.feet * Math.pow(1 - u, 1.45) * gully; }
+        if (C && d < C.radius) { const u = d / C.radius; h += C.feet * Math.pow(1 - u, 1.45) * gully; }
         if (K && d < K.radius) h -= K.depth * (1 - (d / K.radius) ** 2);
         if (h > relief[k]) relief[k] = h;
       });

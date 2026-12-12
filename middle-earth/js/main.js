@@ -1,7 +1,7 @@
 // The page around the map: search, index, details, timeline, journey player and tools.
 // All the map itself lives in js/atlas/; all the lore in js/regions/. This file only wires them to the page.
 import { Atlas, LAYERS, CERTAINTY } from './atlas/atlas.js';
-import { REGIONS, FOCUS, unionBounds } from './regions/index.js';
+import { REGIONS, WORLD, PATCHES, unionBounds } from './regions/index.js';
 import { Search } from './atlas/search.js';
 import { reckon, format, stamp, parts, within } from './atlas/reckoning.js';
 import { fmtMiles, fmtFeet, bearing, dist, LEAGUE } from './atlas/world.js';
@@ -24,8 +24,8 @@ const STATUS_NAMES = {
   standing: 'Standing', building: 'Being built', ruin: 'In ruins', fallen: 'Thrown down', absent: 'Not there at this time',
 };
 const REGION_NAME = Object.fromEntries(REGIONS.map((r) => [r.id, r.name]));
-const focusRegion = REGIONS.find((r) => r.id === FOCUS) ?? REGIONS[0];
-const DEFAULT_TIME = 'TA 3019-03-18';
+const DETAILED = REGIONS.filter((r) => !r.sketch);           // the regions drawn in detail, west to east
+const DEFAULT_TIME = 'TA 3018-09-23';
 
 const kindOf = (f) => TYPE_NAMES[f.type] ?? KIND_NAMES[f.kind] ?? 'Place';
 const nameNow = (f) => f.now?.name ?? f.name;
@@ -51,7 +51,13 @@ async function start() {
     return;
   }
   const lowEnd = narrow() || (navigator.deviceMemory && navigator.deviceMemory < 4);
-  atlas = new Atlas({ canvas, labels: $('#labels'), bounds: unionBounds(), focus: FOCUS, step: lowEnd ? 1.5 : 1, quality: lowEnd ? 0.7 : 1 });
+  // on small or weak devices the ground is sampled half as often again
+  const coarser = lowEnd ? 1.5 : 1;
+  atlas = new Atlas({
+    canvas, labels: $('#labels'), quality: lowEnd ? 0.7 : 1,
+    world: { ...WORLD, step: WORLD.step * coarser },
+    patches: PATCHES.map((p) => ({ ...p, step: p.step * coarser })),
+  });
   for (const r of REGIONS) atlas.addRegion(r);
   const link = readHash();
   atlas.time = reckon(link.t ?? DEFAULT_TIME);
@@ -87,10 +93,17 @@ start().catch((e) => {
   fail(`The map could not be drawn: ${esc(e.message)}. <br><a href="../">Back to Wonders Unseen</a>`);
 });
 
+/** The whole of the detailed map, from the Shire to Mordor. */
 function homeView() {
-  const b = focusRegion.bounds, h = focusRegion.home ?? {};
-  const tilt = narrow() ? Math.min(0.35, h.tilt ?? 0.35) : h.tilt ?? 0.5;
-  return { x: h.x ?? (b.x0 + b.x1) / 2, y: h.y ?? (b.y0 + b.y1) / 2, distance: atlas.fitDistance(b, narrow() ? 0.9 : 0.95), tilt, heading: h.heading ?? 0 };
+  const b = unionBounds(DETAILED);
+  return { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, distance: atlas.fitDistance(b, narrow() ? 1.22 : 1.06), tilt: narrow() ? 0.1 : 0.25, heading: 0 };
+}
+
+/** One region framed on screen, looked at the way its file asks. */
+function regionView(r) {
+  const b = r.bounds, h = r.home ?? {};
+  const tilt = narrow() ? Math.min(0.4, h.tilt ?? 0.4) : h.tilt ?? 0.5;
+  return { x: h.x ?? (b.x0 + b.x1) / 2, y: h.y ?? (b.y0 + b.y1) / 2, distance: atlas.fitDistance(b, narrow() ? 0.95 : 1.0), tilt, heading: h.heading ?? 0 };
 }
 
 /** Tell the map which parts of the screen the panels cover, so it centres itself in the rest. */
@@ -226,7 +239,7 @@ function statusHtml(f) {
   const st = now.state;
   const bits = [];
   if (st?.note) bits.push(esc(st.note));
-  else if (f.history || f.model) bits.push(esc(STATUS_NAMES[now.status] ?? now.status));
+  else if (f.history) bits.push(esc(STATUS_NAMES[now.status] ?? now.status));
   if (now.name !== f.name) bits.unshift(`Called <b>${esc(now.name)}</b> at this date.`);
   if (!bits.length) return '';
   return `<p class="d-status"><span class="when">${esc(when)}</span>${bits.join(' ')}</p>`;
@@ -297,7 +310,7 @@ function journeyHtml(f) {
 
 function renderDetails(f, keepScroll = false) {
   lastStatusKey = `${f.id}|${f.now?.status}|${f.now?.name}|${f.now?.state?.note ?? ''}|${format(atlas.time)}`;
-  const where = f.outside ? `${kindOf(f)} · outside ${focusRegion.name}` : `${kindOf(f)} · ${REGION_NAME[f.region]}`;
+  const where = `${kindOf(f)} · ${REGION_NAME[f.region]}${f.outside ? ' (sketched)' : ''}`;
   const cert = CERTAINTY[f.certainty];
   const related = (f.related ?? []).map((id) => atlas.get(id)).filter(Boolean);
   let html = `<p class="d-kicker">${esc(where)}</p><h2 class="d-name">${esc(nameNow(f))}</h2>`;
@@ -375,11 +388,14 @@ const GROUPS = [
   { title: 'Rivers', test: (f) => f.type === 'river' },
   { title: 'Roads', test: (f) => f.type === 'road' },
 ];
-let onlyFocus = false;
 function buildGazetteer() {
   const pane = $('#pane-places');
   const all = [...atlas.features.values()];
-  let html = `<div class="gz-filter"><label><input type="checkbox" id="gz-focus"> Only ${esc(focusRegion.name)}</label></div>`;
+  // the detailed regions, in the order the story reaches them, as places to jump to
+  let html = `<div class="regions" role="group" aria-label="Go to a part of the map">${DETAILED.map((r) =>
+    `<button data-region-go="${esc(r.id)}" title="${esc(r.about ?? '')}">${esc(r.name)}</button>`).join('')}</div>`;
+  html += `<div class="gz-filter"><label>Show <select id="gz-region"><option value="">every land</option>${REGIONS.map((r) =>
+    `<option value="${esc(r.id)}">${esc(r.name)}${r.sketch ? ' (sketched)' : ''}</option>`).join('')}</select></label></div>`;
   for (const g of GROUPS) {
     const items = all.filter(g.test).sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
     if (!items.length) continue;
@@ -390,10 +406,21 @@ function buildGazetteer() {
   pane.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-select]');
     if (b) atlas.select(b.dataset.select, { fly: true });
+    const go = e.target.closest('button[data-region-go]');
+    if (go) {
+      atlas.select(null);
+      atlas.stopJourney();
+      atlas.controls.flyTo(regionView(REGIONS.find((r) => r.id === go.dataset.regionGo)), 1.8);
+      if (narrow()) app.classList.add('index-closed');
+    }
   });
-  $('#gz-focus').addEventListener('change', (e) => {
-    onlyFocus = e.target.checked;
-    for (const li of pane.querySelectorAll('li[data-region]')) li.hidden = onlyFocus && li.dataset.region !== FOCUS;
+  $('#gz-region').addEventListener('change', (e) => {
+    const want = e.target.value;
+    for (const li of pane.querySelectorAll('li[data-region]')) li.hidden = !!want && li.dataset.region !== want;
+    for (const h of pane.querySelectorAll('h3')) {
+      const list = h.nextElementSibling;
+      h.hidden = list && ![...list.children].some((li) => !li.hidden);
+    }
   });
 }
 function markGazetteer() {
@@ -431,7 +458,7 @@ function buildJourneys() {
 function buildLayers() {
   const pane = $('#pane-layers');
   pane.innerHTML = `<h3>Style</h3><div class="seg" role="group" aria-label="Map style"><button data-style="relief" aria-pressed="true">Relief</button><button data-style="parchment" aria-pressed="false">Parchment</button></div>
-    <h3>Show</h3><ul class="layers">${LAYERS.map((l) => `<li><label><input type="checkbox" data-layer="${l.id}" ${atlas.layers[l.id] ? 'checked' : ''}><span>${esc(l.id === 'outside' ? `Lands outside ${focusRegion.name}` : l.label)}${l.note ? `<small>${esc(l.note)}</small>` : ''}</span></label></li>`).join('')}</ul>
+    <h3>Show</h3><ul class="layers">${LAYERS.map((l) => `<li><label><input type="checkbox" data-layer="${l.id}" ${atlas.layers[l.id] ? 'checked' : ''}><span>${esc(l.label)}${l.note ? `<small>${esc(l.note)}</small>` : ''}</span></label></li>`).join('')}</ul>
     <h3>Key</h3><ul class="legend">
       <li><span class="swatch" style="border-color:#c9a06a"></span>Road the books describe</li>
       <li><span class="swatch" style="border-color:#c9a06a;border-top-style:dashed;opacity:.7"></span>Road or route the map has had to guess</li>
@@ -500,7 +527,7 @@ function renderTimeline() {
   const exact = m && Math.abs(m.t - atlas.time) < 1e-6;
   $('#t-date').textContent = exact ? format(m.t, { circa: m.circa }) : format(atlas.time);
   $('#t-title').textContent = m ? m.title : 'Before the story begins';
-  $('#t-text').textContent = m ? (exact ? m.text : `Since ${format(m.t, { circa: m.circa })}: ${m.text}`) : 'Mordor before Sauron came: a land walled by mountains, with no history yet on this map.';
+  $('#t-text').textContent = m ? (exact ? m.text : `Since ${format(m.t, { circa: m.circa })}: ${m.text}`) : 'Before the first moment this map knows of.';
   for (const b of document.querySelectorAll('#t-track button')) {
     const k = +b.dataset.i;
     b.setAttribute('aria-selected', String(k === i));
@@ -605,7 +632,6 @@ function bindTools() {
   $('#measure-done').addEventListener('click', () => setMeasuring(false));
   $('#home').addEventListener('click', () => { atlas.stopJourney(); atlas.controls.flyTo(homeView(), 1.8); });
   $('#about-open').addEventListener('click', () => $('#about').showModal());
-  $('#home').title = $('#home').ariaLabel = `Show all of ${focusRegion.name}`;
   bindPlayer();
 }
 

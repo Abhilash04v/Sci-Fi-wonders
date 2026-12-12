@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Mordor · An Atlas of Middle-earth</title>
-<meta name="description" content="An interactive 3D map of Mordor from The Lord of the Rings, with the small details of the lore, a timeline across the Ages and the journeys played out on the land.">
+<title>An Atlas of Middle-earth: the Fellowship’s road and the Land of Shadow</title>
+<meta name="description" content="An interactive 3D map of Middle-earth from The Lord of the Rings: every place the Fellowship went in the first book, from Bag End to Parth Galen, and Mordor, with the small details of the lore, a timeline across the Ages and the journeys played out on the land.">
 <meta name="theme-color" content="#16100c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,7 +18,7 @@
 <div id="app" class="loading">
   <!-- the map: a WebGL canvas with the names laid over it as HTML -->
   <div id="map">
-    <canvas id="view" tabindex="0" aria-label="Map of Mordor. Drag to move, scroll to zoom, right-drag to turn and tilt. Arrow keys move, + and - zoom, Q and E turn, R and F tilt."></canvas>
+    <canvas id="view" tabindex="0" aria-label="Map of Middle-earth. Drag to move, scroll to zoom, right-drag to turn and tilt. Arrow keys move, + and - zoom, Q and E turn, R and F tilt."></canvas>
     <div id="labels" aria-label="Places on the map"></div>
     <div id="vignette" aria-hidden="true"></div>
   </div>
@@ -26,7 +26,7 @@
   <!-- top left: title and search -->
   <header id="masthead">
     <a class="back" href="../" title="Back to Wonders Unseen">&#8249; Wonders Unseen</a>
-    <h1 class="title"><span class="ttl-main">Mordor</span> <span class="ttl-sub">the Land of Shadow</span></h1>
+    <h1 class="title"><span class="ttl-main">Middle-earth</span> <span class="ttl-sub">from Bag End to the Land of Shadow</span></h1>
     <div class="search" role="search">
       <input id="search" type="search" placeholder="Find a place, a name, a deed…" autocomplete="off" spellcheck="false" aria-label="Search the map" aria-controls="results" aria-expanded="false">
       <kbd aria-hidden="true">/</kbd>
@@ -68,7 +68,7 @@
     <button id="measure" type="button" title="Measure a distance" aria-pressed="false" aria-label="Measure">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 14 14 2l4 4L6 18Z M5 11l2 2M8 8l2 2M11 5l2 2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
     </button>
-    <button id="home" type="button" title="Show all of Mordor" aria-label="Show all of Mordor">
+    <button id="home" type="button" title="Show the whole map" aria-label="Show the whole map">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9 10 3l7 6M5 8v9h10V8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
     </button>
     <button id="about-open" type="button" title="About this map" aria-label="About this map">?</button>
@@ -91,7 +91,7 @@
     <div class="t-main">
       <div class="t-head"><span id="t-date"></span><span id="t-title"></span></div>
       <p id="t-text"></p>
-      <div id="t-track" role="listbox" aria-label="Moments in the history of Mordor"></div>
+      <div id="t-track" role="listbox" aria-label="Moments in the history of Middle-earth"></div>
     </div>
     <button class="step" id="t-next" type="button" aria-label="Later moment">&#8250;</button>
   </section>
@@ -116,13 +116,13 @@
   <dialog id="about">
     <form method="dialog"><button class="close" aria-label="Close">&times;</button></form>
     <h2>About this map</h2>
-    <p>An atlas of Mordor and the lands on its doorstep, drawn in the browser from plain data. Every pin, road and ridge comes with what the books say about it, retold in this map's own words, and where it is from.</p>
+    <p>An atlas of the road the Fellowship took in the first book, from Bag End to the Falls of Rauros, and of Mordor and the lands on its doorstep, drawn in the browser from plain data. The places the story visits are drawn in detail; the wide lands between them are only sketched, and left hazy on purpose. Every pin, road and ridge comes with what the books say about it, retold in this map's own words, and where it is from.</p>
     <h3>How to use it</h3>
     <ul>
       <li><b>Move</b>: drag. <b>Zoom</b>: scroll or pinch. <b>Turn and tilt</b>: right-drag, shift-drag or two fingers. Keys: arrows, <kbd>+</kbd> <kbd>−</kbd>, <kbd>Q</kbd> <kbd>E</kbd> to turn, <kbd>R</kbd> <kbd>F</kbd> to tilt, <kbd>/</kbd> to search, <kbd>[</kbd> <kbd>]</kbd> to step through time.</li>
       <li><b>Pins</b> show more as you zoom in. Click one, or anywhere on the land, to read about it.</li>
       <li><b>The timeline</b> moves the map through the Ages: towers rise and fall, Minas Ithil becomes Minas Morgul, the Mountain wakes and sleeps, the Darkness comes and is blown away.</li>
-      <li><b>Journeys</b> play out on the land day by day: Frodo and Sam from the Black Gate to the Mountain, the Host of the West, and more.</li>
+      <li><b>Journeys</b> play out on the land day by day: Frodo from Bag End to Rivendell, the Company from Rivendell to Parth Galen, Gandalf’s ride, Frodo and Sam from the Black Gate to the Mountain, and more.</li>
     </ul>
     <h3>How sure is it?</h3>
     <p>Tolkien's maps and text agree on most of this, but not all, and much is not said at all. Each entry is marked:</p>

@@ -7,7 +7,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { buildHeightfield } from './heightfield.js';
+import { buildHeightfield, sampleFeet } from './heightfield.js';
 import { Terrain, makeShared, MAX_GLOWS } from './terrain.js';
 import { Lines } from './lines.js';
 import { Labels } from './labels.js';
@@ -31,9 +31,10 @@ export const LAYERS = [
   { id: 'names', label: 'Names of lands and ranges', on: true },
   { id: 'roads', label: 'Roads', on: true },
   { id: 'rivers', label: 'Rivers', on: true },
-  { id: 'journeys', label: 'Journey routes', on: false },
+  { id: 'routes', label: 'The Ring’s road', on: true, note: 'Frodo’s way, from Bag End to the Mountain of Fire' },
+  { id: 'journeys', label: 'Other journeys', on: false },
   { id: 'conjecture', label: 'Mapmaker’s guesses', on: true, note: 'Roads and routes the books do not trace exactly' },
-  { id: 'outside', label: 'Neighbouring lands', on: true, note: 'Places outside the land this map is about' },
+  { id: 'outside', label: 'The wider world', on: true, note: 'Places only sketched in: off the routes this map follows' },
   { id: 'models', label: 'Towers and fires in 3D', on: true },
   { id: 'reek', label: 'Reek and cloud', on: true },
   { id: 'grid', label: '50-mile grid', on: false },
@@ -43,7 +44,8 @@ export const LAYERS = [
 export const KIND_LAYER = {
   fortress: 'works', tower: 'works', gate: 'works', city: 'works', ruin: 'works', camp: 'works', forge: 'works', fields: 'works',
   mountain: 'land', volcano: 'land', pass: 'land', vale: 'land', plain: 'land', water: 'land', river: 'land', lair: 'land',
-  detail: 'details', statue: 'details', stair: 'details', eye: 'details',
+  hole: 'works', inn: 'works', house: 'works', bridge: 'works',
+  detail: 'details', statue: 'details', stair: 'details', eye: 'details', tree: 'details', road: 'details',
   battle: 'battles', event: 'battles',
 };
 
@@ -54,16 +56,20 @@ export const CERTAINTY = {
   conjecture: { label: 'Mapmaker’s conjecture', note: 'The books tell of it, but its exact place or course here is a reasoned guess.' },
 };
 
-const RANK_DISTANCE = [0, 150, 110, 70, 38, 22];
+const RANK_DISTANCE = [0, 60, 45, 32, 22, 14, 9];
 /** Which district names give way when two would overlap: the bigger the lettering, the stronger. */
 const NAME_WEIGHT = { xxl: 6, xl: 5, l: 4, m: 3, s: 2 };
 
 export class Atlas {
-  constructor({ canvas, labels, bounds, focus = null, step = 1, quality = 1 }) {
+  /**
+   * `world`: { bounds, step } the whole map, drawn coarse and hazy.
+   * `patches`: [{ id, bounds, step, blend }] boxes of finer ground where the story goes.
+   */
+  constructor({ canvas, labels, world, patches = [], quality = 1 }) {
     this.canvas = canvas;
-    this.focus = focus;            // the region the map is about; the rest are 'outside'
-    this.bounds = bounds;
-    this.step = step;
+    this.bounds = world.bounds;
+    this.world = world;
+    this.patches = patches;
     this.listeners = {};
     this.regions = [];
     this.features = new Map();
@@ -122,7 +128,8 @@ export class Atlas {
     const reg = region.id;
     const add = (type, spec, extra = {}) => {
       if (this.features.has(spec.id)) throw new Error(`Two features share the id "${spec.id}"`);
-      const f = { ...spec, type, region: reg, outside: !!this.focus && reg !== this.focus, ...extra };
+      // a sketched region's things are 'outside': drawn faintly, and hidden with the 'outside' layer
+      const f = { ...spec, type, region: reg, outside: !!region.sketch, ...extra };
       this.features.set(spec.id, f);
       return f;
     };
@@ -146,7 +153,8 @@ export class Atlas {
     for (const r of this.regions) {
       ops.push(...(r.terrain ?? []));
       for (const g of r.ranges ?? []) for (const ri of [].concat(g.ridge ?? [])) ops.push({ op: 'ridge', ...ri, path: ri.path ?? g.path });
-      for (const v of r.rivers ?? []) if (v.carve) ops.push({ op: 'carve', path: v.path, ...v.carve });
+      // a river may cut its valley in several stretches (above and below a great fall, say)
+      for (const v of r.rivers ?? []) for (const c of [].concat(v.carve ?? [])) ops.push({ op: 'carve', ...c, path: c.path ?? v.path });
       for (const l of r.lakes ?? []) ops.push({ op: 'lake', id: l.id, poly: l.poly, level: l.level, depth: l.depth, shore: l.shore, tint: l.tint });
       for (const a of r.areas ?? []) for (const g of a.ground ?? []) ops.push({ op: 'paint', poly: a.poly, ...g });
     }
@@ -158,12 +166,26 @@ export class Atlas {
     const tick = () => new Promise((r) => requestAnimationFrame(() => r()));
     progress('Raising the mountains');
     await tick();
-    this.field = buildHeightfield({ bounds: this.bounds, step: this.step, ops: this.#terrainOps(), seed: 11 });
+    const ops = this.#terrainOps();
+    // the whole world, coarse; then each patch of finer ground, coarsest first, its rim eased into what lies around it
+    const layers = [{ id: 'world', field: buildHeightfield({ bounds: this.bounds, step: this.world.step, ops, seed: 11 }), blur: this.world.blur ?? 1, blurReach: this.world.blurReach }];
+    for (const p of [...this.patches].sort((a, b) => b.step - a.step)) {
+      progress(`Drawing ${p.name ?? p.id}`);
+      await tick();
+      const field = buildHeightfield({ bounds: p.bounds, step: p.step, ops, seed: 11 });
+      blendRim(field, layers, p.blend ?? 2.5 * this.world.step);
+      layers.push({ id: p.id, field, blur: p.blur ?? 0, blend: p.blend ?? 2.5 * this.world.step });
+    }
     progress('Laying down the land');
     await tick();
-    this.terrain = new Terrain(this.field, this.shared);
+    this.terrain = new Terrain(layers, this.shared);
     this.scene.add(this.terrain.group);
-    this.sky = makeSky(this.shared, this.bounds);
+    // the reek and cloud hang over the regions that have weather of their own
+    const weathered = this.regions.filter((r) => r.atmosphere?.length);
+    const wbox = weathered.length ? unionBox(weathered.map((r) => r.bounds)) : null;
+    this.sky = makeSky(this.shared, wbox);
+    // its darkness reaches as far as the lands around it, and fades out beyond
+    this.weatherAt = wbox ? { x: (wbox.x0 + wbox.x1) / 2, y: (wbox.y0 + wbox.y1) / 2, r: Math.hypot(wbox.x1 - wbox.x0, wbox.y1 - wbox.y0) / 2 } : null;
     this.scene.add(this.sky.group);
     this.lines = new Lines(this.terrain, this.shared);
     this.scene.add(this.lines.group);
@@ -176,7 +198,7 @@ export class Atlas {
     this.#buildLabels();
     this.#buildJourneys();
     this.controls = new MapControls(this.camera, this.canvas, {
-      bounds: this.bounds, groundY: (x, y) => this.terrain.yAt(x, y), minDistance: 8, maxDistance: 1300,
+      bounds: this.bounds, groundY: (x, y) => this.terrain.yAt(x, y), minDistance: 4, maxDistance: 5200,
     });
     this.controls.onUserMove = () => { if (this.play) this.play.follow = false; };
     this.#bindPicking();
@@ -316,10 +338,11 @@ export class Atlas {
         && (!f.outside || this.layers.outside);
     }
     for (const j of this.journeys?.values() ?? []) {
-      const active = this.play?.j === j || this.selected === j.id;
-      j.line.visible = active || this.layers.journeys;
-      j.line.uniforms.uOpacity.value = active ? 0.95 : 0.4;
-      j.line.uniforms.uWidthPx.value = active ? 3.2 : 2;
+      // the Ring-bearer's own road (journeys of rank 1) has a layer of its own
+      const active = this.play?.j === j || this.selected === j.id, main = j.feature.rank === 1;
+      j.line.visible = active || (main ? this.layers.routes : this.layers.journeys);
+      j.line.uniforms.uOpacity.value = active ? 0.95 : main ? 0.6 : 0.4;
+      j.line.uniforms.uWidthPx.value = active ? 3.2 : main ? 2.4 : 2;
       j.glow.visible = active;
     }
     for (const lm of this.landmarks) lm.object.visible = this.layers.models && lm.feature.now?.status !== 'absent'
@@ -376,7 +399,9 @@ export class Atlas {
     else if (f.path) box = bbox(f.path);
     else if (f.type === 'journey') box = bbox(this.journeys.get(f.id).path);
     if (box) return this.fitBox(box, duration, f.type === 'journey' ? 0.55 : undefined);
-    return this.controls.flyTo({ x: f.at[0], y: f.at[1], distance: RANK_DISTANCE[f.rank ?? 4] ?? 40, tilt: Math.max(this.controls.goal.tilt, 0.6) }, duration);
+    // a place with no view of its own: close enough to see it, and turned back towards north if the map was spun far round
+    const h = this.controls.goal.heading, turned = Math.abs(Math.atan2(Math.sin(h), Math.cos(h))) > 0.6;
+    return this.controls.flyTo({ x: f.at[0], y: f.at[1], distance: RANK_DISTANCE[f.rank ?? 4] ?? 30, tilt: Math.max(this.controls.goal.tilt, 0.6), ...(turned ? { heading: 0 } : {}) }, duration);
   }
 
   /** Tell the map how many pixels of each edge the page's panels cover. */
@@ -587,7 +612,10 @@ export class Atlas {
     const k = 1 - Math.exp(-dt * 3);
     S.uStyle.value += (this.styleTarget - S.uStyle.value) * k;
     const W = this.weather;
-    S.uDark.value += (W.dark - S.uDark.value) * k * 0.5;
+    // the Darkness out of Mordor is felt where you are looking: in the Shire the sun still shines
+    const wa = this.weatherAt;
+    const reach = wa ? 1 - smoothstep(wa.r * 1.1, wa.r * 2.4, Math.hypot(c.target.x - wa.x, c.target.y - wa.y)) : 1;
+    S.uDark.value += (W.dark * reach - S.uDark.value) * k * 0.5;
     S.uReek.value += ((this.layers.reek ? W.reek : 0) - S.uReek.value) * k;
     this.sky.uniforms.uAmount.value += ((this.layers.reek ? W.cloud : 0) - this.sky.uniforms.uAmount.value) * k;
     this.sky.uniforms.uWind.value.set(W.wind[0] * 2, W.wind[1] * 2);
@@ -602,12 +630,19 @@ export class Atlas {
     const view = { camera: this.camera, pxScale: S.uPxScale.value, width: this.width, height: this.height };
 
     // landmarks animate, and lend their light to the land around them
-    let gi = 0;
+    // only so many lights can fall on the land at once: the ones nearest the middle of the view win
+    const lights = [];
     for (const lm of this.landmarks) {
       if (lm.object.visible) lm.update?.(dt, S.uTime.value, view);
       lm.setStyle?.(S.uStyle.value);
       const g = lm.object.visible || lm.feature.now?.status !== 'absent' ? lm.glow?.() : null;
-      if (g && gi < MAX_GLOWS) { this.terrain.setGlow(gi++, lm.at[0], lm.at[1], g.radius, ...g.color.map((v) => v * (1 - S.uStyle.value * 0.9))); }
+      if (g) lights.push({ lm, g, d: Math.hypot(lm.at[0] - c.target.x, lm.at[1] - c.target.y) - g.radius });
+    }
+    if (lights.length > MAX_GLOWS) lights.sort((a, b) => a.d - b.d);
+    let gi = 0;
+    for (const { lm, g } of lights) {
+      if (gi >= MAX_GLOWS) break;
+      this.terrain.setGlow(gi++, lm.at[0], lm.at[1], g.radius, ...g.color.map((v) => v * (1 - S.uStyle.value * 0.9)));
     }
     for (; gi < MAX_GLOWS; gi++) this.terrain.setGlow(gi, 0, 0, 1, 0, 0, 0);
     const heat = this.fireMountain?.heat() ?? 0.5;
@@ -623,6 +658,33 @@ export class Atlas {
     this.composer.render();
     this.emit('view', { pxPerMile, milesPerPixel: 1 / pxPerMile, heading: c.heading, tilt: c.tilt, x: c.target.x, y: c.target.y, distance: c.distance });
   }
+}
+
+/** Ease the outer `width` miles of a patch's heights into the coarser land around it, so the two meet without a step. */
+function blendRim(field, layers, width) {
+  const { bounds: b, step, nx, ny, feet } = field;
+  const coarser = (x, y) => {
+    for (let i = layers.length - 1; i >= 0; i--) {
+      const B = layers[i].field.bounds;
+      if (x >= B.x0 && x <= B.x1 && y >= B.y0 && y <= B.y1) return sampleFeet(layers[i].field, x, y);
+    }
+    return null;
+  };
+  let min = Infinity, max = -Infinity;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const k = j * nx + i, x = b.x0 + i * step, y = b.y0 + j * step;
+    const d = Math.min(x - b.x0, b.x1 - x, y - b.y0, b.y1 - y);
+    if (d < width) {
+      const c = coarser(x, y);
+      if (c !== null) feet[k] += (c - feet[k]) * (1 - smoothstep(0, width, d));
+    }
+    if (feet[k] < min) min = feet[k]; if (feet[k] > max) max = feet[k];
+  }
+  field.min = min; field.max = max;
+}
+
+function unionBox(list) {
+  return list.reduce((a, b) => ({ x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) }));
 }
 
 function midPoint(path) {

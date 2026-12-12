@@ -5,7 +5,7 @@
 // the map can be used with a keyboard and read by a screen reader.
 //
 // Kinds of label:
-//   pin     a place: glyph + name. `rank` 1 (always shown) to 5 (only close up).
+//   pin     a place: glyph + name. `rank` 1 (always shown) to 6 (only very close up).
 //   area    a district's name in wide capitals (Gorgoroth); shown within a band of zoom levels.
 //   line    a name that follows a range, river or road, turned to lie along it.
 import * as THREE from 'three';
@@ -13,7 +13,7 @@ import { icon } from './icons.js';
 import { cumulative, along } from './geom.js';
 
 // Pixels on screen per mile of ground before a pin of each rank is shown.
-export const RANK_PX = [0, 0, 1.25, 2.6, 5.5, 11];
+export const RANK_PX = [0, 0, 1.25, 2.6, 5.5, 11, 26];
 
 const v3 = new THREE.Vector3();
 

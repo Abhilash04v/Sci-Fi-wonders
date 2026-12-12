@@ -28,16 +28,17 @@ Marvels that science fiction described in print and never put on screen, built i
 
 A galaxy map ties them together, and every trip between wonders is a hyperspace jump. **Take the tour** on the map visits every wonder and performs its best moment by itself, on a loop, until you take over. **Just look** puts the interface away so you can simply watch.
 
-### An atlas of Middle-earth: Mordor
+### An atlas of Middle-earth
 
-The first map of a second universe: [`middle-earth/`](middle-earth/) is an interactive 3D map of **Mordor** from *The Lord of the Rings*, with the lands on its doorstep (Ithilien, the Anduin, the Dagorlad and the Dead Marshes). Everything on it is generated from plain data in code, like the rest of this repo.
+The first map of a second universe: [`middle-earth/`](middle-earth/) is an interactive 3D map from *The Lord of the Rings*. It covers every place the characters go in the first book, *The Fellowship of the Ring*, from Bag End to the Breaking of the Fellowship above Rauros, and Mordor with the lands on its doorstep. The places the story visits are drawn in detail; the wide lands between them are sketched in coarse and hazy on purpose. Everything on it is generated from plain data in code, like the rest of this repo.
 
-- **The small things from the story, not just the big ones.** 60 pins and 35 more named lands, ranges, rivers, roads and lakes. Barad-dûr and the Black Gate are there, and so are the Two Watchers, the spot where Sam threw away his pans, the last water the hobbits found, the star Sam saw over the Ephel Dúath, where Gollum nearly repented, the faces in the Dead Marshes and the troll Pippin killed. Each entry has its names and their meanings, the story retold in the map's own words, where it is told (book and chapter), what happened there, and what is nearby.
-- **A timeline across the Ages.** Step from Sauron choosing Mordor (SA c. 1000) to the freeing of the slaves of Nurn (TA 3019). Barad-dûr rises, falls and is rebuilt. Minas Ithil becomes Minas Morgul. The Mountain wakes and sleeps. The Darkness comes and the wind blows it away. Names change with the date.
-- **Journeys played out on the land, day by day:** Frodo and Sam from the Black Gate to the Crack of Doom, the Host of the West, the host of Minas Morgul, the Eagles, Shagrat's run with the tokens, the Last Alliance and Isildur's escape.
+- **The small things from the story, not just the big ones.** 154 pins and 91 more named lands, ranges, rivers, roads and lakes. From the first book: Bag End, the Party Field and the Green Dragon; the fox's hillside, the lane where the first Black Rider sniffed, Gildor's camp, Farmer Maggot's farm, the Ferry and Crickhollow; the gate under the Hedge, the Bonfire Glade, Old Man Willow and Tom Bombadil's house; the barrow, the Prancing Pony and Bill Ferny's house; the Midgewater Marshes, Gandalf's mark on Weathertop and the dell below it, the elf-stone on the Last Bridge, the stone trolls and the Ford; the Hall of Fire and the Council of Elrond; the crebain over Hollin, Caradhras, the wolves, the Doors of Durin, Pippin's well, Balin's tomb, the Bridge, the Mirrormere and Durin's Stone; Haldir's flet, the rope bridge, Cerin Amroth, the Mirror of Galadriel and Galadriel's farewell; Gollum on his log, the arrows above Sarn Gebir, the portage-way, the Argonath, the Seat of Seeing and the shore where Frodo and Sam went on alone. In Mordor: the Two Watchers, the spot where Sam threw away his pans, the last water, the star over the Ephel Dúath, and more. Each entry has its names and their meanings, the story retold in the map's own words, where it is told (book and chapter), what happened there, and what is nearby.
+- **Placed from Tolkien's own figures.** Hobbiton is 900 miles west and 600 miles north of Minas Tirith, as Tolkien placed it; the rest follows the distances and days of travel in the story (forty-five leagues as the crow flies from Rivendell to Hollin, about a hundred miles of road from Bree to Weathertop, and so on).
+- **A timeline across the Ages.** Step from Sauron choosing Mordor (SA c. 1000), through the founding of Rivendell, the fall of Amon Sûl, Durin's Bane and Bilbo's party, to the freeing of the slaves of Nurn (TA 3019). Barad-dûr rises, falls and is rebuilt. Minas Ithil becomes Minas Morgul. The Mountain wakes and sleeps. The Darkness comes out of Mordor and the wind blows it away. Names change with the date.
+- **Journeys played out on the land, day by day:** Frodo from Bag End to Rivendell, the Company of the Ring from Rivendell to Parth Galen, Gandalf's road in 3018 (Orthanc, Edoras, Shadowfax and the ride north), Boromir's road north, Frodo and Sam from the Black Gate to the Crack of Doom, the Host of the West, the host of Minas Morgul, the Eagles, Shagrat's run with the tokens, the Last Alliance and Isildur's escape.
 - **Honest about guesses.** The books say where most things are, but not all. Every entry is marked *in the text*, *on Tolkien's maps*, or *mapmaker's conjecture*. Guessed roads are drawn dashed and can be hidden.
 - **Two styles:** a lit relief map with fire and drifting reek, or ink on parchment with contour lines. Tilt the flat map into a landscape at any time.
-- **Tools:** search (by any name, in any language, with or without accents: "lugburz", "mount doom", "fence of shadow"), measure a route in miles and leagues, click anywhere for height, district and nearest places, a 50-mile grid, layers, and shareable links (`middle-earth/#f=barad-dur&t=TA+3019-03-25`).
+- **Tools:** search (by any name, in any language, with or without accents: "amon sul", "imladris", "dwarrowdelf", "lugburz"), jump to any part of the map, measure a route in miles and leagues, click anywhere for height, district and nearest places, a 50-mile grid, layers, and shareable links (`middle-earth/#f=weathertop&t=TA+3018-10-06`).
 
 ## Run it
 
@@ -48,7 +49,7 @@ python3 -m http.server 8000
 # then open http://localhost:8000
 ```
 
-Then open http://localhost:8000/middle-earth/ for the atlas of Mordor. It also works as-is on GitHub Pages. (Opening `index.html` straight from disk will not work, because browsers block JavaScript modules on `file://`.)
+Then open http://localhost:8000/middle-earth/ for the atlas of Middle-earth. It also works as-is on GitHub Pages. (Opening `index.html` straight from disk will not work, because browsers block JavaScript modules on `file://`.)
 
 ## Controls
 
@@ -94,18 +95,27 @@ middle-earth/js/main.js       wires the page to the map
 middle-earth/js/atlas/        the engine, which knows nothing about any particular place
   atlas.js                    regions in, a living map out: layers, time, selection, journeys, measuring
   world.js  reckoning.js      the shared frame (miles from Minas Tirith) and dates across the Ages
-  heightfield.js  terrain.js  land built from declarative operations (ridge, cone, carve, lake, paint...)
+  heightfield.js  terrain.js  land built from declarative operations (ridge, cone, carve, lake, paint...),
+                              drawn as a coarse, hazy world with patches of fine ground where the story goes
   lines.js  labels.js         roads, rivers and routes draped on the land; names placed without overlaps
-  landmarks.js  sky.js        procedural towers, walls, cities and the fire-mountain; cloud and reek
+  landmarks.js  sky.js        procedural towers, cities, hobbit-holes, an inn, elf-houses, mallorns,
+                              the Argonath, bridges, stones and the fire-mountain; cloud and reek
   controls.js  journeys.js  search.js  geom.js  noise.js  icons.js
-middle-earth/js/regions/      the lore, as plain data: mordor.js, approaches.js, and index.js listing them
+middle-earth/js/regions/      the lore, as plain data, one file per region:
+  wide-world.js               the lands between, sketched (the Misty and White Mountains, Rohan...)
+  shire.js  the-road.js       Bag End to Bree; Bree to Rivendell
+  misty-mountains.js          Hollin, Caradhras, Moria, the Dimrill Dale, Lothlórien
+  great-river.js              the Anduin, Lórien to Rauros and the Breaking of the Fellowship
+  approaches.js  mordor.js    Ithilien and the Dagorlad; the Land of Shadow
+  index.js                    the list of regions, and the patches of fine ground
 ```
 
 **Adding more of Middle-earth.** Every region shares one frame of reference (miles; x east, y south; the White Tower of Minas Tirith at 0,0), so a new region is laid down next to the others without moving anything already drawn. To add one, say Gondor or Rohan:
 
-1. Copy `js/regions/approaches.js` to a new file. Fill in its `bounds`, then `terrain` (ground operations), `ranges`, `rivers`, `lakes`, `roads`, `areas`, `places`, `journeys`, `moments` and `pointers`. The comment at the top of `mordor.js` explains each list.
+1. Copy `js/regions/the-road.js` to a new file. Fill in its `bounds`, then `terrain` (ground operations), `ranges`, `rivers`, `lakes`, `roads`, `areas`, `places`, `journeys`, `moments` and `pointers`. The comment at the top of `mordor.js` explains each list.
 2. List it in `js/regions/index.js`. A journey or moment may name places in any region.
-3. If the new land is what the page is about, change `FOCUS` there. Everything in other regions is then drawn as "outside" and can be hidden.
+3. Give it a patch of fine ground in `PATCHES` in the same file (its bounds and how many miles between samples). Without one it is drawn coarse and hazy, like the sketched lands.
+4. Mark a region `sketch: true` if it only fills in the land between: its places are drawn faintly and can be hidden with the "wider world" layer.
 
 New kinds of pin need a glyph in `icons.js`. New kinds of 3D landmark go in `MODELS` in `landmarks.js`. New ground types are a channel in `heightfield.js` and a colour in `terrain.js`.
 
@@ -114,7 +124,7 @@ New kinds of pin need a glyph in `icons.js`. New kinds of 3D landmark go in `MOD
 - More legends from new angles: walking among the trees of Endor's forest moon, the lava rivers of Mustafar, the ocean storms of Kamino.
 - More unseen wonders: the floating herd cities of Ithor, the Room of a Thousand Fountains, the glitter-webs of Kessel's spice mines.
 - Wonders from other universes. The framework does not care which galaxy a scene comes from.
-- More of Middle-earth: Gondor and Rohan, then the rest of the West, on the same atlas.
+- More of Middle-earth on the same atlas: the second and third books in the same detail (Rohan, Fangorn, Isengard, Helm's Deep, Minas Tirith, Cirith Ungol), then *The Hobbit*'s road east.
 
 ## Credits
 
