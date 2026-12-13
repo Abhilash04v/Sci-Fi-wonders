@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Two Towers map</title>
+<meta name="claude:search" content="An interactive hand-drawn style map of Middle-earth marking every place visited or told of in The Two Towers, the second volume of The Lord of the Rings. Pan and zoom the parchment map, tap a place to read what happens there in the book and in the 2002 film, and follow the roads of Frodo and Sam, Aragorn, Legolas and Gimli, Merry and Pippin, and Gandalf. A fantasy atlas, story map and reading companion.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap">
+<style>
+:root{color-scheme:dark;--desk:#14100c;--panel:#1b1611;--card:#241d16;--ink:#efe5cf;--mute:#bcad91;--line:rgba(239,229,207,.15);--paper:#efe3c6;--pink:#2b2016;--crim:#d9484d;--F:#b0262c;--A:#15695a;--M:#c27812;--G:#f7f2e6;--film:#7651ad;--fel:#3a2d20}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--desk);color:var(--ink);font:17px/1.55 "EB Garamond",Georgia,"Times New Roman",serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+#app{display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,400px);height:100%}
+#stage{position:relative;overflow:hidden;background:#a6b9b1;touch-action:none;cursor:grab;outline:none;user-select:none;-webkit-user-select:none}
+#stage.drag{cursor:grabbing}
+#stage>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#stage>canvas.base{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
+#grain,#vig,#frame{position:absolute;inset:0;pointer-events:none}
+#grain{opacity:.7}
+#vig{box-shadow:inset 0 0 110px rgba(62,40,18,.42)}
+#frame{inset:9px;border:1.6px solid rgba(46,35,24,.8)}
+#frame::after{content:"";position:absolute;inset:4px;border:.8px solid rgba(46,35,24,.6)}
+#load{position:absolute;inset:0;display:grid;place-items:center;background:#e6d5ae;color:#3a2d20;font:italic 22px "IM Fell English",Georgia,serif;transition:opacity .5s}
+#load.done{opacity:0;pointer-events:none}
+.ctl{position:absolute;display:flex;gap:6px;z-index:2}
+#tools{right:20px;top:20px;flex-direction:column}
+#views{left:20px;top:20px;flex-wrap:wrap;max-width:calc(100% - 100px)}
+.ctl button{min-width:44px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid rgba(46,35,24,.55);background:rgba(241,232,208,.93);color:#2e2318;font:17px "EB Garamond",Georgia,serif;cursor:pointer;box-shadow:0 1px 3px rgba(40,25,10,.25)}
+#tools button{font-size:24px;line-height:1;padding:0}
+.ctl button[aria-pressed=true]{background:#2e2318;color:#f3ead2;border-color:#2e2318}
+.ctl button:focus-visible,#panel button:focus-visible,#q:focus-visible{outline:2px solid var(--crim);outline-offset:2px}
+#scale{position:absolute;left:22px;bottom:22px;color:#2e2318;font:14px "IM Fell English",Georgia,serif;pointer-events:none;text-shadow:0 0 3px #efe3c6,0 0 3px #efe3c6}
+#scale .bar{height:7px;border:1.3px solid #2e2318;border-top:0;margin-bottom:3px;background:linear-gradient(90deg,#2e2318 0 25%,transparent 25% 50%,#2e2318 50% 75%,transparent 75%)}
+#cart{position:absolute;right:34px;top:34px;padding:16px 26px 14px;background:rgba(240,230,203,.94);border:1.6px solid #2e2318;outline:.8px solid #2e2318;outline-offset:-6px;color:#2e2318;text-align:center;pointer-events:none}
+#cart .t{font:46px/1 "IM Fell English SC",Georgia,serif;letter-spacing:.04em}
+#cart .s{font:italic 17px/1.3 "IM Fell English",Georgia,serif;margin-top:6px}
+#cart .k{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:10px;font:15px "IM Fell English",Georgia,serif}
+#cart .k i{display:inline-block;width:26px;height:0;border-top:3.5px solid;vertical-align:middle;margin-right:6px}
+
+#panel{position:relative;overflow-y:auto;background:var(--panel);border-left:1px solid var(--line);padding:24px 22px 44px;scrollbar-width:thin;scrollbar-color:#4a3d2e transparent}
+h1{font:400 46px/1.05 "IM Fell English",Georgia,serif;margin:0 0 10px}
+h2{font:400 27px/1.15 "IM Fell English",Georgia,serif;margin:26px 0 10px}
+.lede{color:var(--mute);margin:0 0 16px}
+.towers{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 15px;margin:0;font-size:16.5px}
+.towers b{font:400 19px "IM Fell English",Georgia,serif;display:block;margin-bottom:2px}
+.lk{background:none;border:0;padding:0;color:var(--ink);text-decoration:underline;text-decoration-color:rgba(239,229,207,.45);text-underline-offset:3px;cursor:pointer;font-style:italic}
+.lk:hover{text-decoration-color:var(--crim)}
+#roads{display:grid;gap:4px}
+.road{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 10px;border-radius:10px;border:1px solid transparent;background:none;text-align:left;cursor:pointer}
+.road:hover{background:rgba(239,229,207,.05)}
+.road[aria-pressed=true]{background:var(--card);border-color:var(--line)}
+.sw{height:0;border-top:4px solid var(--c);border-radius:2px}
+.sw.G{border-top:5px double #f7f2e6;outline:1px solid #2e2318}
+.sw.film{border-top:3px dashed var(--film)}
+.sw.fel{border-top:3px dotted #9c8d73}
+.rn{line-height:1.25}
+.rn small{display:block;color:var(--mute);font-size:15px}
+.go{font-size:15px;color:var(--mute)}
+.road[aria-pressed=true] .go{color:var(--ink)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{min-height:44px;padding:0 13px;border:0;background:none;cursor:pointer;font-size:16px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:#1b1611}
+#q{flex:1 1 140px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:16px}
+#q::placeholder{color:#8f826c}
+.grp{font:italic 16px "IM Fell English",Georgia,serif;color:var(--mute);margin:16px 0 4px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:baseline;width:100%;min-height:48px;padding:7px 8px;border:0;border-radius:8px;background:none;text-align:left;cursor:pointer}
+.item:hover{background:rgba(239,229,207,.06)}
+.item.on{background:var(--card);box-shadow:inset 3px 0 0 var(--crim)}
+.item .nm{font-size:18px}
+.item .dt{color:var(--mute);font-size:15px;text-align:right;white-space:nowrap}
+.item .sub{grid-column:1/-1;color:var(--mute);font-size:15px;line-height:1.35}
+.dots{display:inline-flex;gap:4px;margin-left:6px;vertical-align:1px}
+.dots i{width:9px;height:9px;border-radius:50%;background:var(--c);display:inline-block}
+.dots i.G{background:#f7f2e6;box-shadow:inset 0 0 0 1.5px #2e2318}
+.tag{display:inline-block;font-size:13.5px;line-height:1;padding:4px 7px;border-radius:20px;border:1px solid currentColor;color:var(--mute);white-space:nowrap}
+.tag.fo{color:#b89be0}
+.itin{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 6px;color:var(--mute);font-size:16px}
+#detail{background:var(--paper);color:var(--pink);border-radius:14px;padding:18px 18px 16px;margin:18px 0 0;position:relative}
+#detail h2{margin:0 40px 2px 0;font-size:30px;color:#22180f}
+#detail .aka{font-style:italic;margin:0 0 10px;color:#5b4a36}
+#detail .meta{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+#detail .chip{font-size:14px;line-height:1.2;padding:4px 9px;border-radius:20px;background:#e2d3b0;color:#3a2c1e}
+#detail .chip.fo{background:#e4daf0;color:#4b2f78}
+#detail p{margin:0 0 10px}
+#detail h3{font:italic 400 18px "IM Fell English",Georgia,serif;margin:12px 0 2px;color:#5b4a36}
+#detail .who{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:15.5px;margin-top:10px;color:#4a3b2a}
+#detail .who span{display:inline-flex;align-items:center;gap:6px}
+#detail .who i{width:18px;height:0;border-top:3.5px solid var(--c)}
+#detail .who i.G{border-top:4px double #fff;outline:1px solid #2e2318}
+#detail .x{position:absolute;right:8px;top:8px;width:44px;height:44px;border:0;background:none;color:#5b4a36;font-size:26px;cursor:pointer;border-radius:10px}
+#detail .x:focus-visible,#detail .nav button:focus-visible{outline:2px solid var(--crim)}
+#detail .nav{display:flex;justify-content:space-between;gap:8px;margin-top:12px}
+#detail .nav button{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid rgba(46,35,24,.3);background:#e8dbbb;color:#2e2318;cursor:pointer;font-size:16px}
+#detail .nav button[disabled]{opacity:.35;cursor:default}
+.notes{color:var(--mute);font-size:15.5px;margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
+.notes p{margin:0 0 8px}
+
+#terrain .coast{fill:none;stroke:#2e2318;stroke-width:var(--wc);stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#terrain .rip{fill:none;stroke:#38575c;stroke-width:var(--wr);vector-effect:non-scaling-stroke;stroke-linejoin:round}
+#terrain .lake{fill:none;stroke:#2c4b55;stroke-width:var(--wl);vector-effect:non-scaling-stroke}
+#terrain .rv{fill:none;stroke:#2c4b55;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#terrain .road{fill:none;stroke:#7d3d27;stroke-opacity:.62;stroke-dasharray:5 3.5;stroke-width:var(--wd);vector-effect:non-scaling-stroke}
+#terrain .mf{fill:#e6d6ae}
+#terrain .ms{fill:rgba(96,74,46,.5)}
+#terrain .mfd{fill:#c9b591}
+#terrain .lava{fill:none;stroke:#c2421f;stroke-width:2.4px;stroke-linecap:round;vector-effect:non-scaling-stroke}
+#terrain .smoke{fill:none;stroke:rgba(46,35,24,.55);stroke-width:var(--wg);stroke-linecap:round;vector-effect:non-scaling-stroke}
+#terrain .msd{fill:rgba(52,36,24,.56)}
+#terrain .mo{fill:none;stroke:#2e2318;stroke-width:var(--wg);stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+#terrain .hf{fill:#e6d6b0;stroke:#3a2d20;stroke-width:var(--wg);vector-effect:non-scaling-stroke}
+#terrain .hh{fill:none;stroke:rgba(46,35,24,.6);stroke-width:var(--wt);vector-effect:non-scaling-stroke;stroke-linecap:round}
+#terrain .t{stroke:#2e2318;stroke-width:var(--wt);vector-effect:non-scaling-stroke;stroke-linejoin:round}
+#terrain .t.dk{fill:#7c8754}#terrain .t.an{fill:#8b9860}#terrain .t.au{fill:#ddc56f}#terrain .t.gn{fill:#a7ad72}#terrain .t.lt{fill:#b9c186}
+#terrain .ts{fill:rgba(36,42,18,.33)}#terrain .ts.au{fill:rgba(110,80,10,.28)}
+#terrain .tuft{fill:none;stroke:#4c5631;stroke-width:var(--wt);stroke-linecap:round;vector-effect:non-scaling-stroke}
+#terrain .pool{fill:#9fb3ab;stroke:#2c4b55;stroke-width:var(--wt);vector-effect:non-scaling-stroke}
+#terrain .dot{fill:none;stroke:#3b2c21;stroke-linecap:round;stroke-width:var(--wp);vector-effect:non-scaling-stroke;stroke-opacity:.75}
+#terrain .reg{font-family:"IM Fell English SC","IM Fell English",Georgia,serif;fill:#2e2318}
+#terrain .sea{font-family:"IM Fell English",Georgia,serif;font-style:italic;fill:#2b474e}
+#terrain .cr{fill:none;stroke:#2e2318;stroke-width:var(--wg);vector-effect:non-scaling-stroke}
+#terrain .cd{fill:#2e2318}#terrain .cl{fill:#efe3c6;stroke:#2e2318;stroke-width:var(--wg);vector-effect:non-scaling-stroke}
+
+#marks text{font-family:"IM Fell English",Georgia,serif;fill:#2a1f15;paint-order:stroke;stroke:rgba(242,233,209,.93);stroke-width:3.4px;stroke-linejoin:round}
+#marks .pl{font-size:15.5px}
+#marks .pl.i3{font-size:14px}
+#marks .tw{font-size:14px;fill:#3a2d20}
+#marks .mt{font-size:13.5px;font-style:italic;letter-spacing:.14em;fill:#4a3926}
+#marks .rvl{font-size:13.5px;font-style:italic;fill:#2a4952;letter-spacing:.03em}
+#marks .tr{font-size:14px;font-style:italic;fill:#4a3926}
+#marks .fn{font-size:16px;font-style:italic;letter-spacing:.07em;fill:#2f3b1c}
+#marks .rl{font-size:14.5px;font-style:italic}
+#marks .tdot{fill:#2e2318;stroke:#f2e9d1;stroke-width:1.6px}
+#marks .rh{fill:none;stroke:rgba(243,234,210,.82);stroke-width:6.4px;stroke-linecap:round;stroke-linejoin:round}
+#marks .rc{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.6px}
+#marks .ar{fill:none;stroke-width:2px;stroke-linecap:round;stroke-linejoin:round}
+#marks .r-F .rc,#marks .r-F .ar{stroke:var(--F)}
+#marks .r-A .rc,#marks .r-A .ar{stroke:var(--A)}
+#marks .r-M .rc,#marks .r-M .ar{stroke:var(--M)}
+#marks .r-G .rh{stroke:#2e2318;stroke-width:5.2px}
+#marks .r-G .rc{stroke:#fbf8ef;stroke-width:2.6px}
+#marks .r-G .ar{stroke:#2e2318}
+#marks .r-film .rc{stroke:var(--film);stroke-width:2.3px;stroke-dasharray:8 5}
+#marks .r-film .ar{stroke:var(--film)}
+#marks .r-fel .rh{display:none}
+#marks .r-fel .rc{stroke:#3a2d20;stroke-opacity:.6;stroke-width:1.9px;stroke-dasharray:.4 5.5}
+#marks .dash .rc{stroke-dasharray:3 6}
+#marks .r-G .dash .rh,#marks .r-G .dash .ar{display:none}
+#marks .r-G .dash .rc{stroke:#2e2318;stroke-opacity:.8;stroke-dasharray:.5 6.5;stroke-width:3px}
+#marks .rt{transition:opacity .25s}
+#app[data-focus] #marks .rt:not(.on){opacity:.18}
+#marks .pin{cursor:pointer}
+#marks .pin .disc{fill:rgba(243,235,212,.92);stroke:#2e2318;stroke-width:1}
+#marks .pin.fo .disc{stroke:var(--film);stroke-width:1.6;stroke-dasharray:3 2}
+#marks .pin .f{fill:#2e2318}
+#marks .pin .s{fill:none;stroke:#2e2318;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+#marks .pin .l{fill:#f3ead2;stroke:#2e2318;stroke-width:1.1;stroke-linejoin:round}
+#marks .pin .r{fill:#b33a24}
+#marks .pin.fo .f{fill:#4f357a}#marks .pin.fo .s,#marks .pin.fo .l{stroke:#4f357a}
+#marks .pin .ring{fill:none;stroke:var(--crim);stroke-width:2.6;opacity:0}
+#marks .pin.on .ring{opacity:1}
+#marks .pin.on text{font-size:17px}
+#marks .pin.dim{opacity:.3}
+#marks .pin:focus{outline:none}
+#marks .pin:focus-visible .disc{stroke:var(--crim);stroke-width:2.4}
+#marks .pin:hover .disc{fill:#fff8e6}
+
+body.poster #app{grid-template-columns:minmax(0,1fr)}
+body.poster #panel,body.poster .ctl{display:none}
+
+@media (max-width:899px){
+  #app{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,46%)}
+  #panel{border-left:0;border-top:1px solid var(--line);padding:16px 16px 34px}
+  h1{font-size:36px}
+  #views{top:16px;left:16px;max-width:calc(100% - 32px)}
+  #views button{padding:0 11px;font-size:16px}
+  #tools{right:16px;top:16px}
+  #scale{left:18px;bottom:18px}
+}
+@media (max-width:600px){#tools{display:none}}
+@media (prefers-reduced-motion:reduce){#marks .rt,#load{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="stage" tabindex="0" aria-label="Map of Middle-earth. Drag to pan, scroll or pinch to zoom, plus and minus keys to zoom.">
+    <svg id="terrain" aria-hidden="true" preserveAspectRatio="none"><g id="tg"></g></svg>
+    <div id="grain"></div>
+    <div id="vig"></div>
+    <svg id="marks"><g id="routes"></g><g id="flabels"></g><g id="towns"></g><g id="rlabels"></g><g id="pins"></g></svg>
+    <div id="frame"></div>
+    <div id="cart" hidden><div class="t">The Two Towers</div><div class="s">Every place in Books III and IV, 26 February – 13 March 3019</div><div class="k"><span><i style="color:#b0262c"></i>Frodo and Sam</span><span><i style="color:#15695a"></i>Aragorn, Legolas and Gimli</span><span><i style="color:#c27812"></i>Merry and Pippin</span><span><i style="border-top:4px double #fff;outline:1px solid #2e2318"></i>Gandalf</span><span><i style="border-top-style:dashed;color:#7651ad"></i>Only in the film</span></div></div>
+    <div id="views" class="ctl"><button id="v-tt" type="button" aria-pressed="true">Two Towers lands</button><button id="v-all" type="button" aria-pressed="false">All Middle-earth</button></div>
+    <div id="tools" class="ctl"><button id="zin" type="button" aria-label="Zoom in">+</button><button id="zout" type="button" aria-label="Zoom out">−</button></div>
+    <div id="scale"><div class="bar"></div><span></span></div>
+    <div id="load">Drawing the map…</div>
+  </main>
+  <aside id="panel" aria-label="Places and roads">
+    <h1>The Two Towers</h1>
+    <p class="lede">Every place in the second volume of <i>The Lord of the Rings</i>, from Amon Hen to the tower of Cirith Ungol, set on a map of Middle-earth. Pick a place, or follow one company’s road.</p>
+    <p class="towers"><b>Which two towers?</b>The note at the end of <i>The Fellowship of the Ring</i> names <button class="lk" type="button" data-go="isengard">Orthanc</button>, Saruman’s citadel, and <button class="lk" type="button" data-go="minasmorgul">Minas Morgul</button>, which guards the secret way into Mordor. Tolkien’s letters show he had wavered. The 2002 film pairs Orthanc with <button class="lk" type="button" data-go="baraddur">Barad-dûr</button>.</p>
+    <article id="detail" hidden aria-live="polite"></article>
+    <h2 id="h-roads">The roads</h2>
+    <div id="roads" role="group" aria-labelledby="h-roads"></div>
+    <h2 id="h-places">The places</h2>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Show places from"><button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="book" aria-pressed="false">In the book</button><button type="button" data-f="film" aria-pressed="false">In the film</button></div>
+      <input id="q" type="search" placeholder="Find a place" aria-label="Find a place" autocomplete="off">
+    </div>
+    <div id="list"></div>
+    <div class="notes">
+      <p>Positions are drawn freehand from the books and are approximate, so treat the scale as a guide. Dates follow the Tale of Years in Appendix B of <i>The Return of the King</i>, in Shire Reckoning, where every month has 30 days: hence 30 February.</p>
+      <p>A fan-made tribute. Not affiliated with the Tolkien Estate, Middle-earth Enterprises or Warner Bros.</p>
+    </div>
+  </aside>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s), NS='http://www.w3.org/2000/svg';
+const W0=-420,W1=1350,H0=-430,H1=1080,WW=W1-W0,WH=H1-H0;
+const TT=[288,176,872,640];
+const poster=new URLSearchParams(location.search).get('poster');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const r1=v=>Math.round(v*10)/10, q4=v=>Math.round(v*4)/4;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------------- noise and curves ---------------- */
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function h2(x,y,s){let h=Math.imul(x|0,374761393)^Math.imul(y|0,668265263)^Math.imul(s|0,1442695041);h=Math.imul(h^(h>>>13),1274126177);h^=h>>>16;return(h>>>0)/4294967296}
+function vn(x,y,s){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);const a=h2(xi,yi,s),b=h2(xi+1,yi,s),c=h2(xi,yi+1,s),d=h2(xi+1,yi+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+function fbm(x,y,s,o){let t=0,a=1,n=0;for(let i=0;i<o;i++){t+=vn(x,y,s+i*31)*a;n+=a;a*=.5;x*=2.03;y*=2.03}return t/n}
+function cr(p0,p1,p2,p3,t){const t2=t*t,t3=t2*t,o=[];for(let j=0;j<p1.length;j++)o.push(.5*(2*p1[j]+(-p0[j]+p2[j])*t+(2*p0[j]-5*p1[j]+4*p2[j]-p3[j])*t2+(-p0[j]+3*p1[j]-3*p2[j]+p3[j])*t3));return o}
+function spline(P,closed,ds){const n=P.length,out=[],get=i=>closed?P[(i+n)%n]:P[Math.max(0,Math.min(n-1,i))];const segs=closed?n:n-1;for(let i=0;i<segs;i++){const p0=get(i-1),p1=get(i),p2=get(i+1),p3=get(i+2);const m=Math.max(1,Math.ceil(Math.hypot(p2[0]-p1[0],p2[1]-p1[1])/ds));for(let k=0;k<m;k++)out.push(cr(p0,p1,p2,p3,k/m))}if(!closed)out.push(P[n-1].slice());return out}
+function arcs(p){const a=[0];for(let i=1;i<p.length;i++)a.push(a[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));return a}
+function rough(pts,closed,amp,wl,seed,taper){
+  const n=pts.length,A=arcs(pts);let L=A[n-1];if(closed)L+=Math.hypot(pts[0][0]-pts[n-1][0],pts[0][1]-pts[n-1][1]);
+  return pts.map((p,i)=>{const a=pts[closed?(i-1+n)%n:Math.max(0,i-1)],b=pts[closed?(i+1)%n:Math.min(n-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],m=Math.hypot(dx,dy)||1;
+    let t;if(closed){const th=A[i]/L*6.28318,R=L/(6.28318*wl);t=fbm(Math.cos(th)*R+40,Math.sin(th)*R+40,seed,5)}else t=fbm(A[i]/wl,3.7,seed,5);
+    t=(t-.5)*2*amp;if(taper)t*=Math.max(0,Math.min(1,A[i]/taper,(L-A[i])/taper));
+    const q=p.slice();q[0]=p[0]-dy/m*t;q[1]=p[1]+dx/m*t;return q})}
+function dPath(p,closed,f=r1){let d='';for(let i=0;i<p.length;i++)d+=(i?'L':'M')+f(p[i][0])+' '+f(p[i][1]);return closed?d+'Z':d}
+function inPoly(x,y,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+function bbox(P){let b=[1e9,1e9,-1e9,-1e9];for(const p of P){b[0]=Math.min(b[0],p[0]);b[1]=Math.min(b[1],p[1]);b[2]=Math.max(b[2],p[0]);b[3]=Math.max(b[3],p[1])}return b}
+
+/* ---------------- geography (miles; x east, y south; Hobbiton at 0,0) ---------------- */
+const COAST=[[330,-470],[322,-405],[300,-380],[262,-365],[225,-350],[200,-330],[190,-305],[165,-292],[130,-290],[95,-298],[70,-315],[58,-340],[40,-365],[5,-378],[-35,-372],[-80,-362],[-125,-355],[-170,-350],[-215,-345],[-255,-330],[-290,-300],[-318,-260],[-338,-210],[-352,-150],[-358,-100],[-350,-60],[-332,-35],[-300,-22],[-262,-14],[-225,-9],[-195,-6],[-172,-4],[-190,7],[-226,13],[-266,23],[-305,39],[-332,62],[-342,100],[-336,140],[-318,175],[-292,200],[-258,215],[-215,228],[-170,240],[-130,252],[-107,262],[-80,275],[-45,292],[-15,312],[10,330],[40,342],[71,359],[100,376],[128,396],[150,421],[166,456],[175,495],[176,538],[173,581],[181,610],[199,636],[226,658],[251,677],[286,685],[321,691],[361,701],[401,713],[433,724],[470,735],[500,742],[521,752],[530,768],[547,762],[565,752],[590,760],[615,772],[645,786],[672,800],[693,812],[706,822],[722,828],[735,850],[742,885],[738,925],[728,960],[712,990],[690,1012],[662,1025],[630,1031],[610,1047],[600,1068],[592,1125]];
+const LAKES=[
+ {id:'rhun',pts:[[1030,270],[1060,230],[1120,214],[1190,224],[1240,258],[1236,322],[1192,352],[1120,362],[1060,342],[1034,310]]},
+ {id:'nurnen',pts:[[950,656],[990,640],[1050,644],[1090,664],[1072,690],[1010,700],[962,690]]},
+ {id:'nenhithoel',pts:[[546,384],[556,381],[566,390],[570,406],[563,419],[552,421],[544,409],[543,395]]},
+ {id:'longlake',pts:[[808,-98],[818,-99],[822,-74],[815,-57],[806,-72]]},
+ {id:'evendim',pts:[[0,-192],[30,-197],[46,-176],[31,-155],[6,-158],[-8,-173]]},
+ {id:'mirrormere',pts:[[409,219],[415,218],[416,224],[410,225]]}];
+const ISLANDS=[[[620,796],[638,792],[646,801],[632,808],[619,804]]];
+const RIVERS=[
+ {n:'Anduin',w:[3,5],pts:[[515,-440],[518,-320],[528,-240],[532,-160],[524,-70],[514,10],[506,90],[500,150],[494,210],[490,255],[498,292],[515,328],[533,356],[546,383]]},
+ {n:'Anduin',w:[5,6],pts:[[558,421],[565,442],[580,466],[598,490],[625,510],[657,527],[686,540],[702,562],[712,585],[716,600],[713,618],[718,645],[728,680],[735,718],[728,755],[713,788],[703,814]]},
+ {n:'Entwash',w:[1,3],pts:[[338,431],[360,442],[395,450],[428,452],[452,456],[462,480],[472,503],[488,516],[515,515],[540,505],[562,490],[580,467]]},
+ {n:'Snowbourn',w:[1,2],pts:[[412,566],[418,552],[424,538],[440,528],[460,520],[480,516]]},
+ {n:'Limlight',w:[1,2],pts:[[430,381],[455,368],[480,360],[502,348],[522,338]]},
+ {n:'Silverlode',w:[1,2],pts:[[413,222],[430,238],[450,252],[472,262],[492,262]]},
+ {n:'Isen',w:[1,3],pts:[[326,440],[336,466],[334,484],[329,499],[318,512],[295,527],[262,542],[228,556],[198,568],[174,580]]},
+ {n:'Adorn',w:[1,1],pts:[[302,586],[292,562],[276,544]]},
+ {n:'Morgulduin',w:[1,1],pts:[[799,610],[782,609],[765,613],[745,617],[728,621],[715,623]]},
+ {n:'Poros',w:[1,2],pts:[[802,736],[780,739],[760,739],[745,734],[733,729]]},
+ {n:'Erui',w:[1,1],pts:[[680,630],[694,664],[712,690],[731,703]]},
+ {n:'Sirith',w:[1,2],pts:[[640,628],[655,660],[680,690],[710,712],[733,721]]},
+ {n:'Gilrain',w:[1,2],pts:[[585,632],[590,680],[595,730],[597,764]]},
+ {n:'Ringló',w:[1,2],pts:[[505,640],[512,690],[518,748]]},
+ {n:'Morthond',w:[1,2],pts:[[440,625],[438,672],[434,724]]},
+ {n:'Lefnui',w:[1,1],pts:[[300,640],[310,665],[320,690]]},
+ {n:'Hoarwell',w:[1,3],pts:[[335,-170],[330,-90],[325,-10],[322,60],[318,110],[300,170],[270,230],[230,275],[195,292],[150,320],[110,345],[72,360]]},
+ {n:'Loudwater',w:[1,2],pts:[[446,6],[420,6],[395,12],[370,40],[345,80],[319,110]]},
+ {n:'Glanduin',w:[1,1],pts:[[370,258],[330,264],[290,274],[250,278],[214,285]]},
+ {n:'Brandywine',w:[1,3],pts:[[16,-158],[36,-110],[50,-60],[57,-15],[58,8],[55,50],[45,100],[20,150],[-20,200],[-60,240],[-106,263]]},
+ {n:'Lune',w:[1,2],pts:[[-182,-200],[-176,-110],[-168,-50],[-170,-6]]},
+ {n:'Forest River',w:[1,1],pts:[[700,-160],[740,-122],[778,-100],[809,-90]]},
+ {n:'Running',w:[2,3],pts:[[815,-58],[830,0],[860,70],[900,140],[950,200],[1000,245],[1036,266]]},
+ {n:'Redwater',w:[1,2],pts:[[985,-128],[988,-60],[990,20],[984,100],[970,170],[955,203]]},
+ {n:'Gladden',w:[1,1],pts:[[452,150],[475,153],[497,155]]},
+ {n:'Harnen',w:[1,2],pts:[[905,762],[850,790],[800,820],[762,842],[741,866]]}];
+const RANGES=[
+ {size:15,pts:[[505,-440,14],[495,-350,20],[485,-280,22],[472,-200,24],[465,-120,24],[458,-50,24],[452,20,22],[442,80,22],[425,140,22],[406,188,20],[394,214,18],[384,250,18],[372,300,17],[358,350,16],[345,395,14],[335,425,11],[328,444,7]]},
+ {size:12,pts:[[-226,-440,12],[-222,-340,15],[-215,-250,16],[-208,-160,15],[-203,-80,14],[-199,-34,8]]},
+ {size:12,pts:[[-203,32,8],[-207,90,13],[-218,150,12],[-236,198,8]]},
+ {size:12,pts:[[500,-342,10],[560,-336,13],[625,-322,14],[690,-312,14],[760,-316,13],[830,-326,12],[880,-332,8]]},
+ {size:9,pts:[[935,-146,6],[972,-138,9],[1012,-136,9],[1050,-142,6]]},
+ {size:16,pts:[[250,674,7],[262,644,15],[282,614,19],[304,586,20],[326,562,17],[345,542,12],[372,557,18],[410,573,23],[455,585,25],[505,594,25],[555,600,23],[605,606,19],[650,610,14],[684,613,8]]},
+ {size:11,pts:[[452,594,8],[446,622,8],[440,646,5]]},
+ {size:11,pts:[[530,604,8],[538,630,7],[545,652,4]]},
+ {size:11,pts:[[610,612,7],[620,632,6],[628,650,4]]},
+ {size:12,pts:[[773,446,8],[812,438,12],[862,430,13],[920,426,14],[990,425,14],[1060,428,13],[1130,436,12],[1195,448,8]]},
+ {size:12,pts:[[773,452,8],[779,482,11],[783,520,12],[786,560,12],[790,600,12],[794,640,12],[798,680,12],[806,712,11],[842,734,11],[900,744,12],[970,748,12],[1040,742,12],[1110,731,11],[1172,720,7]]},
+ {size:8,pts:[[822,500,4],[830,540,6],[838,590,6],[846,640,5],[852,680,3]]},
+ {size:10,pts:[[620,-50,6],[650,-38,8],[680,-40,6]]},
+ {size:11,pts:[[462,-300,5],[420,-310,9],[372,-307,10],[328,-298,8],[296,-286,5]]}];
+const PEAKS=[[392,199,25],[407,207,22],[327,444,22],[341,541,18],[351,538,16],[334,546,16],[683,615,19],[822,-118,28]];
+const HILLS=[
+ {size:8,hw:5,pts:[[222,-62],[226,-20],[224,28]]},{size:8,hw:7,pts:[[60,-150],[110,-158],[170,-148]]},
+ {size:7,hw:5,pts:[[85,18],[100,30],[108,40]]},{size:7,hw:6,pts:[[150,40],[175,52],[200,60]]},
+ {size:7,hw:4,pts:[[-62,-12],[-48,6],[-40,20]]},{size:7,hw:4,pts:[[-126,-12],[-112,6]]},
+ {size:7,hw:5,pts:[[-10,-215],[30,-225],[70,-220]]},{size:7,hw:4,pts:[[733,624],[746,641]]},
+ {size:8,hw:9,pts:[[302,398],[290,440],[298,482]]},{size:8,hw:9,pts:[[362,-152],[396,-126],[420,-98]]},{size:7,hw:6,pts:[[296,-206],[330,-184]]},{size:7,hw:11,pts:[[478,398],[503,418],[520,448]]}];
+const EMYN=[[515,385],[540,368],[578,366],[612,378],[642,395],[652,418],[640,436],[610,440],[585,434],[565,432],[548,432],[530,445],[516,432],[510,405]];
+const ITHI=[[704,470],[765,465],[772,560],[774,640],[777,722],[746,726],[735,680],[722,632],[712,592],[700,562],[690,532],[690,496]];
+const FORESTS=[
+ {k:'dk',r:4,sp:8.6,den:.95,poly:[[556,-188],[590,-200],[640,-214],[700,-206],[748,-196],[780,-168],[792,-120],[786,-60],[780,-10],[784,40],[778,100],[742,128],[750,162],[772,200],[758,240],[736,280],[712,312],[680,338],[640,348],[600,340],[578,318],[568,280],[570,230],[566,180],[560,130],[562,80],[556,30],[552,-20],[548,-80],[552,-140]]},
+ {k:'au',r:3.1,sp:5.6,den:.96,poly:[[430,226],[455,218],[482,228],[494,250],[489,272],[465,283],[440,276],[428,256]]},
+ {k:'an',r:3.7,sp:6.3,den:.97,poly:[[334,394],[360,379],[400,373],[440,379],[467,395],[472,420],[466,444],[452,461],[420,469],[385,469],[360,461],[343,450],[336,425]]},
+ {k:'gn',r:2.6,sp:4.6,den:.9,poly:[[62,12],[85,8],[101,20],[96,38],[75,43],[60,30]]},
+ {k:'gn',r:2.6,sp:4.6,den:.85,poly:[[132,-25],[160,-31],[171,-13],[151,-2],[133,-8]]},
+ {k:'gn',r:2.8,sp:6,den:.6,poly:[[350,-22],[392,-28],[403,-5],[386,15],[356,10]]},
+ {k:'gn',r:2.8,sp:5,den:.9,poly:[[-30,290],[0,284],[22,305],[11,326],[-21,319]]},
+ {k:'gn',r:2.7,sp:4.8,den:.9,poly:[[620,573],[650,568],[668,581],[656,596],[625,593]]},
+ {k:'gn',r:2.5,sp:4.4,den:.9,poly:[[553,579],[572,576],[579,590],[562,597]]},
+ {k:'lt',r:2.5,sp:7.4,den:.5,poly:ITHI},
+ {k:'gn',r:2.4,sp:4,den:.8,poly:[[14,22],[34,18],[38,32],[20,37]]}];
+const DEADM=[[650,415],[682,408],[718,416],[740,430],[735,450],[705,456],[672,452],[650,440]];
+const NIND=[[570,440],[590,437],[612,455],[620,480],[606,496],[586,486],[572,465]];
+const MARSH=[{sp:5.5,pools:.2,poly:DEADM},{sp:6,pools:.1,poly:NIND},{sp:5,pools:.08,poly:[[556,478],[578,470],[588,486],[570,497],[555,491]]},
+ {sp:4.2,pools:.12,poly:[[491,139],[505,137],[513,160],[501,173],[490,160]]},{sp:5,pools:.1,poly:[[219,269],[250,264],[261,285],[236,296],[214,288]]},
+ {sp:4.2,pools:.1,poly:[[160,-6],[186,-11],[193,8],[170,13]]},{sp:4.2,pools:.12,poly:[[681,800],[705,795],[724,815],[714,830],[690,821]]}];
+const GORG=[[792,456],[862,450],[940,456],[982,482],[962,560],[905,602],[835,612],[806,585],[798,522]];
+const DAG=[[700,398],[762,392],[790,425],[777,447],[745,447],[722,441],[703,422]];
+const BROWN=[[560,300],[640,330],[690,380],[652,396],[592,372],[560,346]];
+const STIP=[{sp:4.4,den:.78,poly:GORG},{sp:4.2,den:.62,poly:DAG},{sp:6,den:.38,poly:BROWN},{sp:7,den:.32,poly:[[980,470],[1100,470],[1150,520],[1100,560],[1000,560]]},{sp:9,den:.26,poly:[[760,880],[1000,870],[1350,890],[1350,1080],[700,1080],[740,980]]}];
+const ROADS=[
+ [[-168,-4],[-90,-6],[-40,-4],[0,0],[30,4],[58,6],[90,6],[125,5],[170,0],[225,-5],[280,-6],[330,-4],[370,5],[395,10],[420,0]],
+ [[125,5],[145,60],[165,140],[180,220],[195,292],[240,340],[285,390],[310,440],[322,480],[328,500],[355,510],[395,526],[420,540],[470,556],[520,566],[570,574],[620,586],[665,600],[697,607]],
+ [[771,458],[765,490],[761,540],[758,580],[757,610],[760,650],[765,700],[772,740],[775,800],[770,880],[760,960]],
+ [[697,607],[716,600],[735,604],[757,610],[772,609],[784,607]],[[328,500],[333,484],[336,468]],[[125,5],[118,-60],[110,-123]],
+ [[452,20],[490,14],[523,8],[560,2],[660,-8],[782,-18]]];
+const EXCL=[[791,606,8],[776,452,10],[418,556,7],[350,522,6],[336,466,7],[697,607,7],[412,221,6],[420,0,6],[420,540,5],[729,548,4],[757,610,3],[716,598,5],[803,581,4],[794,594,4],[771,452,6],[935,490,6],[880,546,12],[390,222,4]];
+const REGIONS=[['Eriador',130,150,30,0,.42],['Lindon',-284,-170,17,-84,.4],['Forodwaith',470,-398,17,0,.34],['Angmar',340,-262,14,0,.3],['The Shire',6,44,12,0,.5],['Rhovanion',880,30,24,0,.34],['Rhûn',1190,140,28,0,.4],['Rohan',452,496,30,-4,.5],['Gondor',575,668,30,-4,.5],['Mordor',1040,604,38,0,.55],['Ithilien',741,690,13,88,.5],['Enedwaith',232,425,18,-40,.4],['Minhiriath',72,254,16,-30,.4],['Harondor',845,826,18,0,.4],['Near Harad',930,960,26,0,.4],['Khand',1180,830,18,0,.4],['Belfalas',575,727,10,0,.42],['Lebennin',662,690,10,0,.42],['Lamedon',470,650,10,0,.36],['Anfalas',345,668,10,-10,.36]];
+const SEAS=[['Belegaer',-160,440,30,.16],['The Great Sea',-160,470,15,0],['Bay of Belfalas',602,842,16,0],['Ice Bay of Forochel',128,-332,12,0],['Gulf of Lune',-262,7,10,0],['Sea of Rhûn',1136,292,15,0],['Sea of Núrnen',1020,671,11,0],['Bay of Umbar',548,1046,12,0]];
+/* screen labels: [text, x, y, rotation, min zoom, class] */
+const FREE=[
+ ['Misty Mountains',470,-12,-84,0,'mt'],['White Mountains',520,616,6,0,'mt'],['Ash Mountains',990,410,0,0,'mt'],['Ephel Dúath',806,672,84,0,'mt'],['Blue Mountains',-238,-220,-86,0,'mt'],['Grey Mountains',680,-345,-3,0,'mt'],['Iron Hills',992,-162,0,.6,'mt'],['Weather Hills',240,-30,-84,1.4,'mt'],['Ettenmoors',392,-150,0,1.3,'mt'],['North Downs',115,-172,0,1.4,'mt'],
+ ['Methedras',314,452,0,2.6,'mt'],['Thrihyrne',332,556,0,3,'mt'],['Mindolluin',672,628,0,3,'mt'],['Caradhras',376,192,0,2.4,'mt'],
+ ['Emyn Muil',600,388,0,.8,'tr'],['Nindalf',604,470,0,1.7,'tr'],['Mouths of Entwash',565,488,0,2.8,'tr'],['The Wold',505,406,0,1.5,'tr'],['Eastemnet',522,470,0,1.25,'tr'],['Westemnet',400,494,0,1.4,'tr'],['Nan Curunír',318,474,-64,3.4,'tr'],['Gap of Rohan',306,488,0,2.6,'tr'],['Brown Lands',622,346,0,.9,'tr'],['Field of Celebrant',505,304,0,1.8,'tr'],['Gladden Fields',528,165,0,1.6,'tr'],['Plateau of Gorgoroth',870,580,0,1.15,'tr'],['Udûn',801,470,0,2.4,'tr'],['Lithlad',1040,500,0,1,'tr'],['Nurn',1000,622,0,.9,'tr'],['Anórien',612,562,0,1.4,'tr'],['Emyn Arnen',744,636,0,2.6,'tr'],['Harrowdale',436,566,0,3.4,'tr'],['Deeping-coomb',372,516,0,4.2,'tr'],['Dimrill Dale',428,214,0,3.6,'tr'],['Hollin',345,175,0,1.3,'tr'],['Swanfleet',238,302,0,2.4,'tr'],['Midgewater Marshes',176,24,0,2.2,'tr'],['Barrow-downs',96,52,0,2.2,'tr'],['Dagorlad',748,404,0,4.5,'tr'],
+ ['Mirkwood',668,70,-86,0,'fn'],['Fangorn Forest',404,410,0,.8,'fn'],['Drúadan Forest',642,604,0,2,'fn'],['Firien Wood',566,604,0,2.8,'fn'],['Old Forest',80,50,0,1.4,'fn'],['Trollshaws',375,-32,0,1.4,'fn'],['Chetwood',152,-38,0,2.2,'fn'],['Eryn Vorn',0,346,0,1.6,'fn'],
+ ['Anduin',509,92,-84,.55,'rvl'],['Anduin, the Great River',726,672,77,1.2,'rvl'],['Anduin',640,512,28,1.6,'rvl'],['Entwash',515,522,-6,1.1,'rvl'],['Isen',284,530,-24,1.2,'rvl'],['Snowbourn',452,512,-22,2.6,'rvl'],['Limlight',476,354,-24,1.6,'rvl'],['Silverlode',466,268,8,2.8,'rvl'],['Morgulduin',742,626,-6,3.2,'rvl'],['Poros',768,746,0,1.8,'rvl'],['Greyflood',246,262,-46,1.2,'rvl'],['Brandywine',44,132,-52,1.4,'rvl'],['River Running',884,118,52,1.2,'rvl'],['Hoarwell',312,-60,-88,2,'rvl'],['Loudwater',372,48,-56,2.4,'rvl']];
+const TOWNS=[['Hobbiton',0,0,0],['Bree',125,5,.6],['Weathertop',225,-5,.8],['Grey Havens',-172,-4,.6],['Fornost (ruins)',110,-125,1.2],['Tharbad (ruins)',195,292,1.2],['Erebor',822,-112,.6],['Esgaroth',813,-78,1.4],['Dol Guldur',583,268,.9],['The Carrock',523,-60,1.6],['Dol Amroth',533,760,.7],['Pelargir',735,720,.8],['Umbar',640,1036,.7],['Erech',445,628,1.6],['Cair Andros',688,538,1.7],['Argonath',547,381,1.9],['Sarn Gebir',533,355,2.4],['Moria',371,213,1.1]];
+
+/* ---------------- the places of The Two Towers ---------------- */
+const CH={III1:'The Departure of Boromir',III2:'The Riders of Rohan',III3:'The Uruk-hai',III4:'Treebeard',III5:'The White Rider',III6:'The King of the Golden Hall',III7:'Helm’s Deep',III8:'The Road to Isengard',III9:'Flotsam and Jetsam',III10:'The Voice of Saruman',III11:'The Palantír',IV1:'The Taming of Sméagol',IV2:'The Passage of the Marshes',IV3:'The Black Gate is Closed',IV4:'Of Herbs and Stewed Rabbit',IV5:'The Window on the West',IV6:'The Forbidden Pool',IV7:'Journey to the Cross-roads',IV8:'The Stairs of Cirith Ungol',IV9:'Shelob’s Lair',IV10:'The Choices of Master Samwise'};
+const FILM={tt:'In the film',ext:'Extended edition only',only:'Only in the film',later:'Film: The Return of the King',earlier:'Film: The Fellowship of the Ring'};
+const PL=[
+{id:'zirakzigil',n:'Zirakzigil',aka:'The Silvertine (Celebdil), with Durin’s Tower on its summit',x:390,y:222,ic:'peak',imp:2,g:'told',book:'told',ch:['III5'],film:'tt',date:'15–25 January 3019',
+ t:'Gandalf tells the hunters what followed his fall from the Bridge of Khazad-dûm. He fought the Balrog down into deep water and through the roots of the mountains, then chased it up the Endless Stair to Durin’s Tower on this peak. There he threw it down, and died on 25 January. “Naked I was sent back,” he says, “for a brief time, until my task is done.”',
+ f:'The film opens on the fall from the bridge and the fight in the deep, and later shows the battle on the peak.'},
+{id:'lorien',n:'Lothlórien',aka:'Caras Galadhon, city of the Galadrim',x:455,y:246,ic:'star',imp:2,g:'told',book:'told',ch:['III5'],film:'tt',date:'17 February 3019',
+ t:'Gwaihir the Windlord carried Gandalf from the peak to Lórien, where he was healed and clothed in white. Galadriel sent riddling messages through him to Aragorn, Legolas and Gimli.',
+ f:'Galadriel narrates and speaks with Elrond across the miles. Haldir leads an Elvish army from here to Helm’s Deep, an addition of the film.'},
+{id:'rivendell',n:'Rivendell',aka:'Imladris, the house of Elrond',x:420,y:0,ic:'star',imp:2,g:'film',book:'none',ch:[],film:'only',date:'',
+ t:'No one in The Two Towers comes to Rivendell; it is only remembered.',
+ f:'Arwen’s story is told here. Elrond urges her to sail for the Undying Lands and shows her a vision of the life she would face after Aragorn’s death.'},
+{id:'amonhen',n:'Amon Hen and Parth Galen',aka:'The Hill of Sight, and the lawn at its feet beside Nen Hithoel',x:542,y:410,ic:'hill',imp:1,g:'b3',book:'visit',ch:['III1'],film:'earlier',date:'26 February 3019',
+ t:'The book opens here. Aragorn hears Boromir’s horn from the hill and finds him dying under a tree, pierced with arrows, among the Orcs he has slain. Merry and Pippin have been carried off. Boromir confesses that he tried to take the Ring from Frodo. Frodo and Sam have already crossed the lake alone.',
+ f:'Boromir’s last stand closes the first film, The Fellowship of the Ring (2001).'},
+{id:'rauros',n:'Falls of Rauros',aka:'Where the Anduin leaps from the Emyn Muil',x:558,y:426,ic:'falls',imp:2,g:'b3',book:'visit',ch:['III1','IV5'],film:'earlier',date:'26 February 3019',
+ t:'The three lay Boromir in an elven boat with his sword and cloven horn and the weapons of his foes, and let the river carry it over the falls. Three nights later his brother Faramir, far downriver, sees the boat glide past him on the water, and the two halves of the horn are later found in the river.',
+ f:'The funeral boat ends the first film; the extended edition of The Two Towers shows Faramir finding it.'},
+{id:'eastwall',n:'East Wall of Rohan',aka:'The cliff where the Emyn Muil drops to the plains',x:527,y:433,ic:'leaf',imp:2,g:'b3',book:'visit',ch:['III2'],film:'tt',date:'27 February 3019',
+ t:'After a day and a night of running, the three hunters reach this escarpment at dawn and look out over Rohan. On the downs below, Aragorn finds a hobbit’s footprints leading off the Orc trail, and Pippin’s leaf-shaped brooch, dropped as a sign. “Not idly do the leaves of Lórien fall.”',
+ f:'Kept, line and all: Aragorn finds the brooch on the plain.'},
+{id:'eomer',n:'Meeting with Éomer',aka:'On the downs of the Eastemnet, below the Wold',x:487,y:431,ic:'horse',imp:2,g:'b3',book:'visit',ch:['III2'],film:'tt',date:'30 February 3019',
+ t:'On the fourth morning, after running some 45 leagues (about 135 miles), the hunters are ringed by Éomer’s riders. Éomer has destroyed the Orc band at Fangorn’s edge and seen no hobbits. Against the king’s orders he lends them two horses, Hasufel and Arod.',
+ f:'In the film Éomer has just been banished by Gríma Wormtongue and rides north with the men still loyal to him.'},
+{id:'eaves',n:'Fangorn’s eaves',aka:'The Orc battlefield beside the Entwash',x:457,y:446,ic:'swords',imp:1,g:'b3',book:'visit',ch:['III2','III3'],film:'tt',date:'29–30 February 3019',
+ t:'At sunrise on 29 February Éomer’s riders destroy the Uruk-hai camped at the forest’s edge and burn the dead in a great pile. In the night before, Grishnákh had carried Merry and Pippin off, hunting for the Ring; when a rider killed him, they cut their bonds and crept into Fangorn. The next day Aragorn reads it all in the trampled grass.',
+ f:'Shown much as written; the hunters search the smoking pile of Orcs.'},
+{id:'treebeardhill',n:'Treebeard’s Hill',aka:'A stair-like shelf of rock in eastern Fangorn',x:438,y:432,ic:'tree',imp:2,g:'b3',book:'visit',ch:['III4','III5'],film:'tt',date:'29 February and 1 March 3019',
+ t:'Merry and Pippin climb into the morning sun here and meet Treebeard, eldest of the Ents. Two days later, on the same hill, the hunters meet an old man in white: Gandalf, returned from death.',
+ f:'Treebeard finds the hobbits in the forest, and Gandalf reveals himself to the hunters in a blaze of light.'},
+{id:'wellinghall',n:'Wellinghall',aka:'Treebeard’s house under Methedras, the last peak of the Misty Mountains',x:346,y:428,ic:'spring',imp:3,g:'b3',book:'visit',ch:['III4'],film:'ext',date:'29 February 3019',
+ t:'Treebeard carries the hobbits west to his home: a hall roofed by trees at the roots of Methedras, with a spring falling at its back. They drink his Ent-draughts here, and grow taller for it.',
+ f:'Not named; the extended edition has Merry and Pippin drink Ent-water and grow.'},
+{id:'derndingle',n:'Derndingle',aka:'The dell of the Entmoot',x:366,y:448,ic:'tree',imp:2,g:'b3',book:'visit',ch:['III4'],film:'tt',date:'30 February – 2 March 3019',
+ t:'The Ents gather in a deep, bowl-shaped dell for an Entmoot that runs for three days. On the third afternoon they decide, and march on Isengard singing, with the Huorns following in the dark.',
+ f:'The Entmoot decides not to fight. Treebeard turns only after Pippin leads him to the stumps of trees felled at Isengard’s edge, an invention of the film.'},
+{id:'isengard',n:'Isengard and Orthanc',aka:'Saruman’s ring-wall in Nan Curunír, around the tower of Orthanc',x:336,y:466,ic:'tower',imp:1,g:'b3',book:'visit',ch:['III8','III9','III10'],film:'tt',two:1,date:'2–5 March 3019',
+ t:'On the night of 2 March the Ents break Isengard’s walls, and they turn the Isen in to flood the ring. On 5 March Théoden and Gandalf’s company find Merry and Pippin at the shattered gate, smoking pipe-weed from the Shire. Saruman tries his voice on them from a balcony; Gandalf casts him from the order of wizards and breaks his staff, and Wormtongue hurls the palantír down from the tower.',
+ f:'The Ents break a dam to flood Isengard. Saruman’s scene on the tower comes in the extended edition of The Return of the King.'},
+{id:'dolbaran',n:'Dol Baran',aka:'The last hill of the Misty Mountains',x:352,y:484,ic:'hill',imp:2,g:'b3',book:'visit',ch:['III11'],film:'later',date:'5 March 3019',
+ t:'The company camps here on the night after leaving Isengard. Pippin steals the palantír from the sleeping Gandalf, looks into it and is questioned by Sauron. A winged Nazgûl passes overhead, and Gandalf rides at once for Minas Tirith on Shadowfax, with Pippin in front of him. Book III ends on that ride.',
+ f:'Pippin looks into the Stone at Edoras instead, in The Return of the King.'},
+{id:'fords',n:'Fords of Isen',aka:'Rohan’s western guard on the Isen',x:328,y:500,ic:'swords',imp:2,g:'b3',book:'visit',ch:['III7','III8'],film:'ext',date:'25 February and 2 March 3019',
+ t:'Théoden’s son Théodred is killed here in the first battle, on 25 February. In the second, on 2 March, Saruman’s host drives Erkenbrand’s men back. Riding to Isengard after Helm’s Deep, the company finds the fallen Riders buried under a mound set about with spears.',
+ f:'The extended edition shows Éomer finding Théodred dying at the fords.'},
+{id:'westfold',n:'The Westfold',aka:'The vale below Helm’s Deep',x:378,y:531,ic:'flame',imp:3,g:'b3',book:'visit',ch:['III7'],film:'tt',date:'3 March 3019',
+ t:'As Théoden’s host rides for Helm’s Deep, the Riders see the farms of the Westfold burning, fired by Saruman’s Orcs and the Wild Men of Dunland.',
+ f:'Rohan’s story in the film opens here: a village burns and two children ride for Edoras to raise the alarm.'},
+{id:'wargs',n:'Warg attack',aka:'On the road to Helm’s Deep',x:400,y:524,ic:'claw',imp:3,g:'film',book:'none',ch:[],film:'only',date:'',
+ t:'Not in the book, where the people of Edoras go to Dunharrow and the Riders ride to war.',
+ f:'Saruman’s Warg-riders attack the refugees from Edoras. Aragorn is dragged over a cliff into the river, is thought dead, and is found by the horse Brego.'},
+{id:'huorns',n:'The Huorn-wood',aka:'At the mouth of the Deeping-coomb; afterwards the Death Down',x:368,y:503,ic:'tree',imp:3,g:'b3',book:'visit',ch:['III7','III8'],film:'tt',date:'4 March 3019',
+ t:'At dawn a forest stands where there was none at dusk: Huorns that walked from Fangorn in the night. The fleeing Orcs run in under the trees and none come out. When the trees withdraw they leave a great mound of stones over the Orc dead, the Death Down.',
+ f:'The forest appears at the end of the battle and the Orcs flee into it.'},
+{id:'helmsdeep',n:'Helm’s Deep',aka:'The Hornburg, the Deeping Wall, and Aglarond, the Glittering Caves',x:350,y:518,ic:'fort',imp:1,g:'b3',book:'visit',ch:['III7'],film:'tt',date:'3–4 March 3019',
+ t:'Théoden’s refuge in the Thrihyrne: the Hornburg on its rock, the Deeping Wall across the gorge, and caves behind. Saruman’s army attacks through the night of 3 March and blasts a breach in the wall with an explosive fire. At dawn Théoden rides out, Gandalf and Erkenbrand arrive, and the Orcs are caught between them and the Huorns. Gimli kills 42 Orcs to Legolas’s 41, and afterwards praises the Glittering Caves.',
+ f:'Elves of Lórien under Haldir defend the wall and Haldir dies there, none of which is in the book. Gandalf returns with Éomer rather than Erkenbrand, and the women and children shelter in the caves.'},
+{id:'edoras',n:'Edoras and Meduseld',aka:'Capital of Rohan and its Golden Hall',x:420,y:540,ic:'hall',imp:1,g:'b3',book:'visit',ch:['III6'],film:'tt',date:'2 March 3019',
+ t:'The Golden Hall crowns a green hill above the Snowbourn, past the barrows of the kings white with simbelmynë. Gandalf breaks Gríma Wormtongue’s hold on Théoden, who takes up his sword Herugrim and rides west to war the same day. Gríma flees to Saruman.',
+ f:'Théoden is shown possessed by Saruman and freed by Gandalf, then mourns his son Théodred at the royal barrows.'},
+{id:'dunharrow',n:'Dunharrow',aka:'The mountain refuge at the head of Harrowdale',x:417,y:557,ic:'cave',imp:3,g:'b3',book:'visit',ch:['III6'],film:'later',date:'2 March 3019',
+ t:'Éowyn leads the people of Edoras up Harrowdale to this old fastness while the men ride west to war.',
+ f:'Dropped from The Two Towers; the people go to Helm’s Deep instead. Dunharrow is Rohan’s mustering place in The Return of the King.'},
+{id:'dunland',n:'Dunland',aka:'Hill country west of the Misty Mountains',x:286,y:452,ic:'region',imp:3,g:'told',book:'told',ch:['III7'],film:'tt',date:'',
+ t:'Home of the Dunlendings, old enemies of Rohan. Saruman has roused them, and they fight beside his Orcs at Helm’s Deep, crying death to the “Forgoil”, the strawheads of Rohan.',
+ f:'Saruman stirs up the Wild Men, who burn the Westfold.'},
+{id:'emynmuil',n:'Emyn Muil',aka:'The knotted hills east of the Anduin',x:628,y:420,ic:'rocks',imp:1,g:'b4',book:'visit',ch:['IV1'],film:'tt',date:'26–29 February 3019',
+ t:'Frodo and Sam wander for three days in this maze of sharp ridges. They lower themselves down a cliff on Sam’s elven rope, which then comes loose by itself, and that night they catch Gollum and bind him with an oath sworn on the Ring.',
+ f:'Shown much as written, rope and all.'},
+{id:'deadmarshes',n:'Dead Marshes',aka:'The fens north-west of the Black Gate',x:688,y:434,ic:'candle',imp:1,g:'b4',book:'visit',ch:['IV2'],film:'tt',date:'1–2 March 3019',
+ t:'Gollum leads them along hidden paths through the fens. In the pools lie the pale faces of the dead from the battles of long ago, lit by marsh-candles. A winged Nazgûl passes over them.',
+ f:'Frodo is drawn into a pool and Gollum pulls him out.'},
+{id:'dagorlad',n:'Dagorlad',aka:'The Battle Plain, and the Desolation of the Morannon',x:738,y:428,ic:'mounds',imp:2,g:'b4',book:'visit',ch:['IV2','IV3'],film:'tt',date:'2–4 March 3019',
+ t:'Here the Last Alliance of Elves and Men defeated Sauron’s army in the year 3434 of the Second Age. Now it is a waste of slag-heaps, poisoned pools and ash that the hobbits creep across towards the Black Gate.',
+ f:'Not singled out: the hobbits go from the marshes straight to the gate.'},
+{id:'morannon',n:'The Morannon',aka:'The Black Gate, between the Towers of the Teeth',x:771,y:452,ic:'gate',imp:1,g:'b4',book:'visit',ch:['IV3'],film:'tt',date:'5 March 3019',
+ t:'The iron gate across Cirith Gorgor, the pass into Mordor. Frodo and Sam watch an army of Men march in, and Frodo agrees to Gollum’s other way: south, to a secret path near Minas Morgul.',
+ f:'Sam slides down a scree slope in sight of the guards, and Frodo nearly walks in.'},
+{id:'ithilien',n:'North Ithilien',aka:'The herb-dell beside the Southron road',x:748,y:526,ic:'herb',imp:1,g:'b4',book:'visit',ch:['IV4'],film:'tt',date:'7 March 3019',
+ t:'Ithilien, the garden of Gondor, smells of herbs. Sam stews two rabbits that Gollum catches, and the smoke brings Faramir’s Rangers, who ambush a column of Southrons marching north to Mordor. A great Mûmak crashes past the hobbits’ hiding place.',
+ f:'Kept, from the stewed rabbit to the Mûmak.'},
+{id:'henneth',n:'Henneth Annûn',aka:'The Window of the Sunset, with the Forbidden Pool below',x:729,y:548,ic:'falls',imp:1,g:'b4',book:'visit',ch:['IV5','IV6'],film:'tt',date:'7–8 March 3019',
+ t:'Faramir’s secret refuge: a cave behind a curtain of falling water that the sunset fills with fire. Faramir learns of the Ring and will not take it. That night Gollum is caught fishing in the Forbidden Pool.',
+ f:'Faramir decides to take the Ring to Gondor, the film’s biggest change to his character.'},
+{id:'osgiliath',n:'Osgiliath',aka:'The ruined old capital of Gondor',x:716,y:598,ic:'ruin',imp:2,g:'film',book:'told',ch:['IV5'],film:'only',date:'',
+ t:'Faramir’s men hold the crossing here; the hobbits never go there in the book.',
+ f:'Faramir takes Frodo and Sam to the ruins. A Nazgûl on a winged beast nearly takes the Ring, Sam speaks of the good in the world worth fighting for, and Faramir lets them go.'},
+{id:'crossroads',n:'The Cross-roads',aka:'Where the Morgul road crosses the road to Harad',x:757,y:610,ic:'statue',imp:2,g:'b4',book:'visit',ch:['IV7'],film:'later',date:'10 March 3019',
+ t:'A great stone king sits here, defaced by Orcs. His fallen head lies by the road, crowned with a trailing plant of small white flowers, and a ray of the setting sun lights it. Frodo: “They cannot conquer for ever!”',
+ f:'The fallen king appears in The Return of the King.'},
+{id:'minasmorgul',n:'Minas Morgul',aka:'The Tower of the Moon, once Minas Ithil of Gondor',x:784,y:607,ic:'moon',imp:1,g:'b4',book:'visit',ch:['IV8'],film:'later',two:1,date:'10 March 3019',
+ t:'The Witch-king’s city glows with a pale corpse-light above a vale of sickly white flowers. As the hobbits climb past, its gate opens and he leads out the army that will march on Minas Tirith.',
+ f:'Shown in The Return of the King.'},
+{id:'shelob',n:'Shelob’s Lair',aka:'Torech Ungol, above the Straight and Winding Stairs',x:794,y:594,ic:'web',imp:1,g:'b4',book:'visit',ch:['IV8','IV9','IV10'],film:'later',date:'12 March 3019',
+ t:'Gollum leads them up the Straight Stair and the Winding Stair, then into the reeking tunnels of the great spider he serves. The Phial of Galadriel and Sting drive Shelob back, but she stings Frodo from behind, and Sam wounds her terribly.',
+ f:'Shown in The Return of the King.'},
+{id:'cirithungol',n:'Cirith Ungol',aka:'The pass, and the Orc tower that guards it',x:803,y:581,ic:'keep',imp:1,g:'b4',book:'visit',ch:['IV10'],film:'later',date:'13 March 3019',
+ t:'Believing Frodo dead, Sam takes the Ring to go on alone, then hears Orcs carrying his master into their tower. The volume ends at its shut gate: “Frodo was alive but taken by the Enemy.”',
+ f:'Shown in The Return of the King.'},
+{id:'minastirith',n:'Minas Tirith',aka:'The Tower of Guard, chief city of Gondor',x:697,y:607,ic:'city',imp:2,g:'told',book:'told',ch:['III11','IV5'],film:'later',date:'',
+ t:'Only told of in this volume: the home of Boromir and Faramir, where Boromir’s horn was heard on the day he died, and the city Gandalf rides for with Pippin at the end of Book III.',
+ f:'Reached in The Return of the King.'},
+{id:'baraddur',n:'Barad-dûr',aka:'The Dark Tower, called Lugbúrz by the Orcs',x:935,y:490,ic:'dark',imp:2,g:'told',book:'told',ch:['III3','III11'],film:'tt',date:'',
+ t:'Sauron’s fortress. Orcs out of Lugbúrz quarrel with Saruman’s Uruk-hai over the captured hobbits, and it is Sauron in his tower who questions Pippin through the palantír.',
+ f:'The film’s second tower: Saruman speaks of the union of the Two Towers, Orthanc and Barad-dûr.'},
+{id:'orodruin',n:'Mount Doom',aka:'Orodruin, in the plateau of Gorgoroth',x:880,y:556,ic:'volcano',imp:3,g:'told',book:'told',ch:[],film:'later',date:'',
+ t:'The end of Frodo’s road, where the Ring was made and can be unmade. At the close of this volume it is still far ahead.',
+ f:'Reached in The Return of the King.'}];
+const BY={};for(const p of PL)BY[p.id]=p;
+const GROUPS=[['b3','Book III: the hunt, Rohan and Isengard'],['b4','Book IV: Frodo and Sam’s road to Mordor'],['told','Told of, or seen from afar'],['film','Only in the film']];
+
+/* ---------------- the roads ---------------- */
+const ROUTES=[
+ {id:'F',n:'Frodo and Sam',c:'#b0262c',dates:'26 Feb – 13 Mar',off:0,
+  segs:[{pts:['amonhen',[553,404],[566,407],[580,402],[594,410],[608,412],[620,417],'emynmuil',[648,426],[668,431],'deadmarshes',[712,437],'dagorlad',[756,442],[766,447],'morannon',[762,462],[757,486],[752,508],'ithilien','henneth',[738,566],[749,590],'crossroads',[770,609],'minasmorgul',[789,600],'shelob','cirithungol']}],
+  lab:[0,.3,'Frodo and Sam'],
+  stops:[['amonhen','26 Feb','The Fellowship breaks; they cross the lake alone'],['emynmuil','26–29 Feb','Lost in the hills; Gollum caught'],['deadmarshes','1–2 Mar','Through the marshes'],['dagorlad','2–4 Mar','Across the desolation'],['morannon','5 Mar','The Black Gate is closed'],['ithilien','7 Mar','Herbs, rabbits and a Mûmak'],['henneth','7–8 Mar','Faramir’s refuge'],['crossroads','10 Mar','The fallen king'],['minasmorgul','10 Mar','The Morgul host marches out'],['shelob','12 Mar','Into the spider’s tunnels'],['cirithungol','13 Mar','Frodo taken']]},
+ {id:'A',n:'Aragorn, Legolas and Gimli',c:'#15695a',dates:'26 Feb – 6 Mar',off:-3.2,
+  segs:[{pts:['amonhen',[535,420],'eastwall',[512,437],[498,433],'eomer',[470,440],'eaves','treebeardhill',[448,446],[455,470],[446,500],[433,525],'edoras',[398,529],'westfold',[362,520],'helmsdeep',[360,508],'huorns',[345,505],'fords',[331,484],'isengard',[345,478],'dolbaran',[343,500],'helmsdeep']}],
+  lab:[0,.16,'Aragorn, Legolas and Gimli'],
+  stops:[['amonhen','26 Feb','Boromir dies'],['rauros','26 Feb','Boromir’s boat goes over the falls'],['eastwall','27 Feb','The chase; Pippin’s brooch'],['eomer','30 Feb','Horses from Éomer'],['eaves','30 Feb','The Orc pyre'],['treebeardhill','1 Mar','Gandalf returns'],['edoras','2 Mar','Théoden healed'],['westfold','3 Mar','The Westfold burning'],['helmsdeep','3–4 Mar','The battle of the Hornburg'],['huorns','4 Mar','The forest that walked'],['fords','4 Mar','The Riders’ grave'],['isengard','5 Mar','Saruman’s voice'],['dolbaran','5 Mar','The palantír'],['helmsdeep','6 Mar','Back to the Hornburg']]},
+ {id:'M',n:'Merry and Pippin',c:'#c27812',dates:'26 Feb – 5 Mar',off:3.2,
+  segs:[{pts:['amonhen',[532,423],'eastwall',[506,441],[482,445],'eaves','treebeardhill',[420,424],[392,426],[366,430],'wellinghall','derndingle','isengard',[346,476],'dolbaran']}],
+  lab:[0,.62,'Merry and Pippin'],
+  stops:[['amonhen','26 Feb','Captured by Uruk-hai'],['eastwall','27 Feb','Pippin drops his brooch'],['eaves','29 Feb','Escape in the battle'],['treebeardhill','29 Feb','Treebeard'],['wellinghall','29 Feb','Ent-draughts'],['derndingle','30 Feb – 2 Mar','The Entmoot'],['isengard','2–5 Mar','The Ents’ assault; flotsam and jetsam'],['dolbaran','5 Mar','Pippin looks into the Stone']]},
+ {id:'G',n:'Gandalf',c:'#f7f2e6',dates:'25 Jan – 9 Mar',off:0,
+  segs:[{pts:['zirakzigil',[410,206],[436,220],'lorien',[462,300],[455,360],[447,405],'treebeardhill',[452,446],[452,470],[442,500],[430,524],'edoras',[400,527],[375,512],[352,492],'isengard',[334,486],'fords',[336,505],'helmsdeep',[340,508],'fords',[333,483],'isengard','dolbaran']},{pts:['dolbaran',[372,505],[400,515],[440,526],[500,548],[560,563],[620,580],[665,598],'minastirith'],dash:1}],
+  lab:[0,.13,'Gandalf'],
+  stops:[['zirakzigil','25 Jan','Casts down the Balrog'],['lorien','17 Feb','Borne here by Gwaihir'],['treebeardhill','1 Mar','Meets the hunters'],['edoras','2 Mar','Heals Théoden'],['isengard','2–3 Mar','Rides to Treebeard, then gathers Erkenbrand’s men'],['helmsdeep','4 Mar','Arrives at dawn with Erkenbrand'],['isengard','5 Mar','Breaks Saruman’s staff'],['dolbaran','5 Mar','Rides for Minas Tirith with Pippin'],['minastirith','9 Mar','Arrives, in Book V']]},
+ {id:'film',n:'Changes in the 2002 film',c:'#7651ad',dates:'Peter Jackson’s The Two Towers',off:0,
+  segs:[{pts:['henneth',[724,572],'osgiliath']},{pts:['edoras',[408,530],'wargs',[380,522],[362,521],'helmsdeep']},{pts:['lorien',[485,320],[490,380],[478,445],[440,490],[395,507],[365,514],'helmsdeep']}],
+  lab:[2,.42,'Haldir’s Elves (film)'],
+  stops:[['osgiliath','','Frodo and Sam taken to Osgiliath'],['wargs','','Wargs on the road to Helm’s Deep'],['rivendell','','Arwen and Elrond'],['lorien','','Haldir’s Elves set out']]},
+ {id:'fel',n:'The Fellowship’s road so far',c:'#9c8d73',dates:'Books I and II, for context',off:0,
+  segs:[{pts:[[0,0],[58,6],[125,5],[225,-5],[330,-4],[395,10],'rivendell',[400,55],[382,120],[360,180],[370,214],[405,220],'lorien',[492,262],[500,295],[518,330],[535,356],[548,383],[545,400],'amonhen']}],
+  lab:[0,.2,'The Fellowship’s road'],stops:null}];
+
+/* ---------------- grids ---------------- */
+const G=1.5,GW=Math.ceil(WW/G)+1,GH=Math.ceil(WH/G)+1;
+const occ=new Uint8Array(GW*GH);
+const gi=(x,y)=>{const i=Math.floor((x-W0)/G),j=Math.floor((y-H0)/G);return(i<0||j<0||i>=GW||j>=GH)?-1:j*GW+i};
+function mark(x,y,r,bit){const R=Math.ceil(r/G)+1,ci=Math.floor((x-W0)/G),cj=Math.floor((y-H0)/G);for(let j=cj-R;j<=cj+R;j++)for(let i=ci-R;i<=ci+R;i++){if(i<0||j<0||i>=GW||j>=GH)continue;const dx=W0+(i+.5)*G-x,dy=H0+(j+.5)*G-y;if(dx*dx+dy*dy<=r*r)occ[j*GW+i]|=bit}}
+const busy=(x,y,bits)=>{const k=gi(x,y);return k<0||(occ[k]&bits)!==0};
+let land,distS,distL;
+const isLand=(x,y)=>{const k=gi(x,y);return k>=0&&land[k]===1};
+
+function dt(f,n,d,v,z){let k=0;v[0]=0;z[0]=-1e20;z[1]=1e20;for(let q=1;q<n;q++){let s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*q-2*v[k]);while(s<=z[k]){k--;s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*q-2*v[k])}k++;v[k]=q;z[k]=s;z[k+1]=1e20}k=0;for(let q=0;q<n;q++){while(z[k+1]<q)k++;d[q]=(q-v[k])*(q-v[k])+f[v[k]]}}
+function edt(mask,src){const N=Math.max(GW,GH),f=new Float64Array(N),d=new Float64Array(N),v=new Int32Array(N),z=new Float64Array(N+1),o=new Float32Array(GW*GH);
+  for(let i=0;i<GW*GH;i++)o[i]=mask[i]===src?0:1e20;
+  for(let x=0;x<GW;x++){for(let y=0;y<GH;y++)f[y]=o[y*GW+x];dt(f,GH,d,v,z);for(let y=0;y<GH;y++)o[y*GW+x]=d[y]}
+  for(let y=0;y<GH;y++){const b=y*GW;for(let x=0;x<GW;x++)f[x]=o[b+x];dt(f,GW,d,v,z);for(let x=0;x<GW;x++)o[b+x]=Math.sqrt(d[x])*G}
+  return o}
+function contours(D,L){
+  const nb=new Map(),pt=new Map(),W=GW,H=GH;
+  const link=(a,b)=>{let x=nb.get(a);if(!x)nb.set(a,x=[]);x.push(b);x=nb.get(b);if(!x)nb.set(b,x=[]);x.push(a)};
+  const T=[[],[[3,0]],[[0,1]],[[3,1]],[[1,2]],null,[[0,2]],[[3,2]],[[3,2]],[[0,2]],null,[[1,2]],[[3,1]],[[0,1]],[[3,0]],[]];
+  for(let j=0;j<H-1;j++)for(let i=0;i<W-1;i++){
+    const a=D[j*W+i],b=D[j*W+i+1],c=D[(j+1)*W+i+1],d=D[(j+1)*W+i];
+    const idx=(a>L?1:0)|(b>L?2:0)|(c>L?4:0)|(d>L?8:0);if(idx===0||idx===15)continue;
+    const E=[2*(j*W+i),2*(j*W+i+1)+1,2*((j+1)*W+i),2*(j*W+i)+1];
+    const P=e=>{if(!pt.has(E[e])){let p;if(e===0)p=[i+(L-a)/(b-a),j];else if(e===1)p=[i+1,j+(L-b)/(c-b)];else if(e===2)p=[i+(L-d)/(c-d),j+1];else p=[i,j+(L-a)/(d-a)];pt.set(E[e],[W0+(p[0]+.5)*G,H0+(p[1]+.5)*G])}};
+    let segs=T[idx];if(!segs){const mid=(a+b+c+d)/4>L;segs=idx===5?(mid?[[0,1],[3,2]]:[[3,0],[1,2]]):(mid?[[3,0],[1,2]]:[[0,1],[3,2]])}
+    for(const[e1,e2]of segs){P(e1);P(e2);link(E[e1],E[e2])}}
+  const used=new Set(),lines=[];
+  const walk=s=>{const l=[pt.get(s)];used.add(s);let cur=s;for(;;){let nx=-1;for(const e of nb.get(cur))if(!used.has(e)){nx=e;break}if(nx<0)break;used.add(nx);l.push(pt.get(nx));cur=nx}return l};
+  for(const[e,x]of nb)if(x.length===1&&!used.has(e))lines.push(walk(e));
+  for(const[e]of nb)if(!used.has(e)){const l=walk(e);l.push(l[0]);lines.push(l)}
+  return lines}
+function chaikin(p){if(p.length<3)return p;const o=[p[0]];for(let i=0;i<p.length-1;i++){const a=p[i],b=p[i+1];o.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75])}o.push(p[p.length-1]);return o}
+
+/* ---------------- build the map ---------------- */
+let coastPts,lakePts,islandPts,landD;
+function buildShapes(){
+  coastPts=rough(spline(COAST,false,1.5),false,13,26,11,0);
+  lakePts=LAKES.map((L,i)=>rough(spline(L.pts,true,1.2),true,L.id==='rhun'?7:3,8,20+i));
+  islandPts=ISLANDS.map((p,i)=>rough(spline(p,true,1),true,2,5,40+i));
+  const close=[[W1+80,H1+80],[W1+80,H0-80],[coastPts[0][0],H0-80]];
+  landD=dPath(coastPts.concat(close),true)+lakePts.map(p=>dPath(p,true)).join('')+islandPts.map(p=>dPath(p,true)).join('');
+  const cv=document.createElement('canvas');cv.width=GW;cv.height=GH;const c=cv.getContext('2d',{willReadFrequently:true});
+  c.setTransform(1/G,0,0,1/G,-W0/G,-H0/G);c.fillStyle='#fff';c.fill(new Path2D(landD),'evenodd');
+  const px=c.getImageData(0,0,GW,GH).data;land=new Uint8Array(GW*GH);for(let i=0;i<GW*GH;i++)land[i]=px[i*4+3]>127?1:0;
+  distS=edt(land,1);distL=edt(land,0);
+}
+
+function prepForests(){FORESTS.forEach((F,i)=>{F.rp=rough(spline(F.poly,true,3),true,F.k==='dk'?9:F.k==='lt'?0:F.r>3?4.5:2.2,12,900+i)})}
+function glyphLayer(){
+  const R=rng(7),out=[],bands=new Map();
+  const put=(y,type,f)=>{const b=Math.floor(y/5);let m=bands.get(b);if(!m)bands.set(b,m={});(m[type]=m[type]||[]).push(f)};
+  for(const e of EXCL)mark(e[0],e[1],e[2],4);
+  // rivers and roads carve corridors through forests and marshes
+  const rivers=RIVERS.map((r,i)=>{const p=rough(spline(r.pts,false,1.2),false,4,9,60+i,6);for(let k=0;k<p.length;k+=2)mark(p[k][0],p[k][1],2.6,1);return{r,p}});
+  const roads=ROADS.map((r,i)=>{const p=rough(spline(r,false,2),false,2,10,90+i,4);for(let k=0;k<p.length;k+=2)mark(p[k][0],p[k][1],1.8,1);return p});
+  for(const L of lakePts)for(const p of L)mark(p[0],p[1],2,1);
+  // mountains
+  const mtn=(x,y,w,h,l)=>{const px=x+l*w,py=y-h,lx=x-w/2,rx=x+w/2,c1x=(lx+px)/2+w*.05,c1y=(y+py)/2+h*.09,c2x=(rx+px)/2-w*.04,c2y=(y+py)/2+h*.08,mx=x+l*w*.3+w*.07,mcx=px+w*.06,mcy=y-h*.42;
+    const L=`M${r1(lx)} ${r1(y)}Q${r1(c1x)} ${r1(c1y)} ${r1(px)} ${r1(py)}Q${r1(c2x)} ${r1(c2y)} ${r1(rx)} ${r1(y)}`;
+    const dk=x>766&&x<1230&&y>418&&y<775;put(y,dk?'mfd':'mf',L+'Z');put(y,dk?'msd':'ms',`M${r1(px)} ${r1(py)}Q${r1(c2x)} ${r1(c2y)} ${r1(rx)} ${r1(y)}L${r1(mx)} ${r1(y)}Q${r1(mcx)} ${r1(mcy)} ${r1(px)} ${r1(py)}Z`);
+    let o=L;if(w>11){for(const k of[.38,.62]){const sx=px+(mx-px)*k+w*.02,sy=py+(y-py)*k;o+=`M${r1(sx)} ${r1(sy)}l${r1(w*.16)} ${r1(h*.14)}`}}
+    put(y,'mo',o);mark(x+l*w*.4,y-h*.35,w*.55,2)};
+  RANGES.forEach((rg,ri)=>{const rr=rng(100+ri),c=spline(rg.pts,false,1),A=arcs(c),L=A[A.length-1],step=rg.size*.57;let k=0;
+    for(let s=step*.5;s<L;s+=step){while(k<A.length-2&&A[k+1]<s)k++;const p=c[k],q=c[Math.min(c.length-1,k+1)],dx=q[0]-p[0],dy=q[1]-p[1],m=Math.hypot(dx,dy)||1,nx=-dy/m,ny=dx/m,tx=dx/m,ty=dy/m;
+      const hw=p[2]*Math.min(1,s/(L*.06+1),(L-s)/(L*.06+1));const rows=Math.max(1,Math.round(2*hw/(rg.size*.7)));
+      for(let r=0;r<rows;r++){const o=-hw+(r+.5)*(2*hw/rows)+(rr()-.5)*rg.size*.35,e=Math.min(1,Math.abs(o)/(hw+.01));if(rr()>1-.6*e**3)continue;
+        const ja=(rr()-.5)*step*.7,x=p[0]+nx*o+tx*ja,w=rg.size*(1-.42*e*e)*(.82+.32*rr()),h=w*(.72+.32*rr()),y=p[1]+ny*o+ty*ja+h*.32;
+        if(!isLand(x,y-h*.3)||busy(x,y-h*.3,4))continue;mtn(x,y,w,h,(rr()-.5)*.24)}}});
+  for(const pk of PEAKS){mtn(pk[0],pk[1]+pk[2]*.3,pk[2],pk[2]*.95,-.04)}
+  {const x=880,y=552,w=34,h=24;put(y,'mfd',`M${x-w/2} ${y}Q${x-9} ${y-10} ${x-4} ${y-h}H${x+4}Q${x+9} ${y-10} ${x+w/2} ${y}Z`);put(y,'msd',`M${x+4} ${y-h}Q${x+9} ${y-10} ${x+w/2} ${y}H${x+5}Q${x+4} ${y-12} ${x+1.5} ${y-h}Z`);
+   put(y,'lava',`M${x-1.5} ${y-h+.5}Q${x-4} ${y-14} ${x-6.5} ${y-6}Q${x-8} ${y-2} ${x-7} ${y}`);put(y,'mo',`M${x-w/2} ${y}Q${x-9} ${y-10} ${x-4} ${y-h}H${x+4}Q${x+9} ${y-10} ${x+w/2} ${y}M${x-4} ${y-h}Q${x} ${y-h+1.6} ${x+4} ${y-h}`);
+   put(y,'smoke',`M${x} ${y-h-1}Q${x-5} ${y-h-8} ${x-1} ${y-h-13}Q${x+4} ${y-h-18} ${x-3} ${y-h-24}Q${x-9} ${y-h-29} ${x-15} ${y-h-28}`)}
+  // Emyn Muil crags
+  {const b=bbox(EMYN),rr=rng(300);for(let y=b[1];y<b[3];y+=6)for(let x=b[0];x<b[2];x+=6.5){const px=x+(rr()-.5)*5,py=y+(rr()-.5)*5;if(!inPoly(px,py,EMYN)||!isLand(px,py)||busy(px,py,5)||rr()<.25)continue;const w=6+rr()*3.5;mtn(px,py,w,w*(.6+.25*rr()),(rr()-.5)*.3)}}
+  // hills
+  HILLS.forEach((hl,hi)=>{const rr=rng(400+hi),c=spline(hl.pts,false,1),A=arcs(c),L=A[A.length-1];let k=0;for(let s=0;s<=L;s+=hl.size*.7){while(k<A.length-2&&A[k+1]<s)k++;const p=c[k];for(let n=0;n<2;n++){const x=p[0]+(rr()-.5)*hl.hw*2,y=p[1]+(rr()-.5)*hl.hw*2,w=hl.size*(.75+.4*rr()),h=w*.42;if(!isLand(x,y)||busy(x,y,7))continue;
+    put(y,'hf',`M${r1(x-w/2)} ${r1(y)}Q${r1(x)} ${r1(y-h*2)} ${r1(x+w/2)} ${r1(y)}Z`);put(y,'hh',`M${r1(x+w*.1)} ${r1(y-h*.82)}l${r1(w*.16)} ${r1(h*.5)}M${r1(x+w*.26)} ${r1(y-h*.6)}l${r1(w*.12)} ${r1(h*.42)}`);mark(x,y-h*.4,w*.5,2)}}});
+  // forests
+  FORESTS.forEach((F,fi)=>{const rr=rng(500+fi),b=bbox(F.rp);for(let y=b[1];y<=b[3];y+=F.sp*.86)for(let x=b[0];x<=b[2];x+=F.sp){const px=x+(rr()-.5)*F.sp*.9,py=y+(rr()-.5)*F.sp*.8;
+    if(rr()>F.den||!inPoly(px,py,F.rp)||!isLand(px,py)||busy(px,py,7))continue;const r=F.r*(.82+.36*rr());
+    const rx=F.k==='au'?r*.72:F.k==='an'?r*1.05:r,ry=F.k==='au'?r*1.22:r*.94,cy=py-ry;
+    put(py,'t '+F.k,`M${r1(px+rx)} ${r1(cy)}A${r1(rx)} ${r1(ry)} 0 1 0 ${r1(px-rx)} ${r1(cy)}A${r1(rx)} ${r1(ry)} 0 1 0 ${r1(px+rx)} ${r1(cy)}ZM${r1(px)} ${r1(cy+ry)}v${r1(r*.42)}`);
+    put(py,'ts'+(F.k==='au'?' au':''),`M${r1(px+rx*.12)} ${r1(cy-ry*.98)}A${r1(rx)} ${r1(ry)} 0 0 1 ${r1(px+rx*.12)} ${r1(cy+ry*.98)}A${r1(rx*.55)} ${r1(ry)} 0 0 0 ${r1(px+rx*.12)} ${r1(cy-ry*.98)}Z`)}});
+  // marshes and stipple
+  let tufts='',pools='',dots='';
+  MARSH.forEach((M,mi)=>{const rr=rng(600+mi),b=bbox(M.poly);for(let y=b[1];y<=b[3];y+=M.sp*.8)for(let x=b[0];x<=b[2];x+=M.sp){const px=x+(rr()-.5)*M.sp,py=y+(rr()-.5)*M.sp*.8;if(!inPoly(px,py,M.poly)||!isLand(px,py)||busy(px,py,3))continue;
+    if(rr()<M.pools){const a=1.4+rr()*1.6;pools+=`M${r1(px+a)} ${r1(py)}a${r1(a)} ${r1(a*.45)} 0 1 0 ${r1(-2*a)} 0a${r1(a)} ${r1(a*.45)} 0 1 0 ${r1(2*a)} 0Z`;continue}
+    const s=.75+rr()*.5;tufts+=`M${r1(px-1.7*s)} ${r1(py)}h${r1(3.4*s)}M${r1(px-.8*s)} ${r1(py)}l${r1(-.6*s)} ${r1(-1.7*s)}M${r1(px)} ${r1(py)}v${r1(-2.5*s)}M${r1(px+.8*s)} ${r1(py)}l${r1(.6*s)} ${r1(-1.7*s)}`}});
+  STIP.forEach((S,si)=>{const rr=rng(700+si),b=bbox(S.poly);for(let y=b[1];y<=b[3];y+=S.sp*.86)for(let x=b[0];x<=b[2];x+=S.sp){const px=x+(rr()-.5)*S.sp,py=y+(rr()-.5)*S.sp;if(rr()>S.den||!inPoly(px,py,S.poly)||!isLand(px,py)||busy(px,py,6))continue;dots+=`M${r1(px)} ${r1(py)}h.01`}});
+  // assemble in north-to-south bands so nearer glyphs cover farther ones
+  const order=['hf','hh','t dk','ts','t an','t au','ts au','t gn','t lt','mf','mfd','ms','msd','lava','mo','smoke'];
+  let g='';for(const b of[...bands.keys()].sort((a,b)=>a-b)){const m=bands.get(b);for(const t of order)if(m[t])g+=`<path class="${t}" d="${m[t].join('')}"/>`}
+  // rivers in tapering pieces
+  let rv='';const wl=new Set();
+  for(const{r,p}of rivers){const n=Math.max(2,Math.min(6,Math.round(p.length/40)));for(let i=0;i<n;i++){const a=Math.floor(i*(p.length-1)/n),b=Math.floor((i+1)*(p.length-1)/n)+1,lv=Math.round(r.w[0]+(r.w[1]-r.w[0])*i/Math.max(1,n-1));wl.add(lv);rv+=`<path class="rv" style="stroke-width:var(--rv${lv})" d="${dPath(p.slice(a,b+1))}"/>`}}
+  return{glyphs:g,tufts,pools,dots,rv,roads:roads.map(p=>`<path class="road" d="${dPath(p)}"/>`).join('')}}
+
+function ripples(){
+  let s='';[[2.2,.6],[5.2,.45],[9.5,.32],[15.5,.21],[24,.13]].forEach(([L,o])=>{let d='';for(let l of contours(distS,L)){if(l.length<5)continue;l=l.filter((p,i)=>i%2===0||i===l.length-1);l=chaikin(l);d+=dPath(l,false,q4)}s+=`<path class="rip" stroke-opacity="${o}" d="${d}"/>`});return s}
+
+function compass(cx,cy,R){let s=`<g transform="translate(${cx} ${cy})"><circle class="cr" r="${R}"/><circle class="cr" r="${R*.9}"/><circle class="cr" r="${R*.3}"/>`;
+  for(let i=0;i<16;i++){const a=i*Math.PI/8-Math.PI/2,L=i%4===0?R*1.08:i%2===0?R*.66:R*.44,w=R*(i%4===0?.12:.08),tx=Math.cos(a)*L,ty=Math.sin(a)*L,sx=Math.cos(a+Math.PI/2)*w,sy=Math.sin(a+Math.PI/2)*w;
+    s+=`<path class="cd" d="M0 0L${r1(tx)} ${r1(ty)}L${r1(sx)} ${r1(sy)}Z"/><path class="cl" d="M0 0L${r1(tx)} ${r1(ty)}L${r1(-sx)} ${r1(-sy)}Z"/>`}
+  return s+`<text class="reg" y="${r1(-R*1.18)}" text-anchor="middle" font-size="${r1(R*.34)}">N</text></g>`}
+
+/* ---------------- painted base ---------------- */
+let seaOv,landOv,stain;
+function overlays(){
+  seaOv=document.createElement('canvas');seaOv.width=GW;seaOv.height=GH;landOv=document.createElement('canvas');landOv.width=GW;landOv.height=GH;
+  const sc=seaOv.getContext('2d'),lc=landOv.getContext('2d'),si=sc.createImageData(GW,GH),li=lc.createImageData(GW,GH),S=si.data,Lp=li.data;
+  const sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)},mix=(c,t,k)=>{c[0]+=(t[0]-c[0])*k;c[1]+=(t[1]-c[1])*k;c[2]+=(t[2]-c[2])*k};
+  for(let i=0;i<GW*GH;i++){const o=i*4;if(land[i]){const d=distL[i];Lp[o]=118;Lp[o+1]=92;Lp[o+2]=58;Lp[o+3]=Math.round(255*.26*Math.exp(-d/3.2));continue}
+    const d=distS[i],c=[166,185,177];mix(c,[193,207,197],.6*sm(2,20,d)*(1-sm(30,90,d)));mix(c,[138,164,160],.65*sm(40,190,d));mix(c,[92,124,122],.62*Math.exp(-d/2.3));S[o]=c[0];S[o+1]=c[1];S[o+2]=c[2];S[o+3]=255}
+  sc.putImageData(si,0,0);lc.putImageData(li,0,0);
+  const sw=Math.ceil(WW/5),sh=Math.ceil(WH/5);stain=document.createElement('canvas');stain.width=sw;stain.height=sh;const st=stain.getContext('2d'),id=st.createImageData(sw,sh),D=id.data;
+  for(let j=0;j<sh;j++)for(let i=0;i<sw;i++){const x=W0+i*5,y=H0+j*5,n=fbm(x/160,y/160,5,5),m=fbm(x/38,y/38,9,3),v=Math.round(255*(.86+.14*Math.min(1,Math.max(0,(n-.32)*1.9))*(.9+.1*m))),o=(j*sw+i)*4;D[o]=v;D[o+1]=Math.round(v*.985);D[o+2]=Math.round(v*.955);D[o+3]=255}
+  st.putImageData(id,0,0);st.globalCompositeOperation='multiply';const rr=rng(77);for(let i=0;i<60;i++){st.fillStyle=`rgba(138,104,58,${(.05+rr()*.08).toFixed(2)})`;st.beginPath();st.arc(rr()*sw,rr()*sh,.5+rr()*1.6,0,7);st.fill()}}
+const mkCanvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+function paintBase(rect,k){
+  const RW=rect[2]-rect[0],RH=rect[3]-rect[1],cv=mkCanvas(Math.ceil(RW*k),Math.ceil(RH*k)),c=cv.getContext('2d');
+  // soft colour washes are painted small and blurred, then scaled up
+  const kw=Math.min(k,.6),ww=Math.ceil(RW*kw)+2,wh=Math.ceil(RH*kw)+2,wc=mkCanvas(ww,wh),w=wc.getContext('2d'),OFF=RW+400;
+  w.setTransform(kw,0,0,kw,-rect[0]*kw,-rect[1]*kw);
+  const poly=P=>new Path2D(dPath(spline(P,true,4),true));
+  const wash=(P,col,a,b)=>{const p=poly(P);w.save();w.globalAlpha=a;w.shadowColor=col;w.shadowBlur=b*kw;w.shadowOffsetX=-OFF*kw;w.translate(OFF,0);w.fillStyle=col;w.fill(p);w.restore()};
+  wash([[332,498],[380,472],[468,468],[528,452],[582,462],[600,520],[560,560],[470,562],[400,548],[342,528]],'#d2ac55',.3,22);
+  wash([[440,600],[700,612],[742,700],[700,800],[520,752],[300,692],[282,640]],'#97a868',.2,26);
+  wash(ITHI,'#7f9b56',.3,12);wash([[776,440],[900,434],[1060,438],[1170,470],[1205,560],[1165,690],[1010,748],[815,732]],'#5d4838',.46,20);wash(GORG,'#38281e',.32,18);
+  wash(DAG,'#8c7556',.34,12);wash(BROWN,'#9c7b4f',.28,22);wash(DEADM,'#77793f',.42,8);wash(NIND,'#77793f',.32,8);wash(EMYN,'#8d8574',.42,8);
+  wash([[-500,-500],[1400,-500],[1400,-250],[-500,-250]],'#c9d3d6',.38,40);wash([[740,860],[1400,850],[1400,1150],[560,1150]],'#d8b46a',.36,40);wash([[262,380],[320,400],[320,500],[262,500]],'#a48d60',.2,20);
+  const FC={dk:['#4b5832',.42],an:['#53663a',.48],au:['#c4a642',.55],gn:['#6c7d44',.34],lt:['#7f9b56',.22]};for(const F of FORESTS)wash(F.rp,FC[F.k][0],FC[F.k][1],8);
+  const mc=mkCanvas(ww,wh),m=mc.getContext('2d');m.setTransform(kw,0,0,kw,-rect[0]*kw,-rect[1]*kw);m.strokeStyle='#8a755a';m.lineCap='round';
+  for(const rg of RANGES){const cl=spline(rg.pts,false,3);for(let i=0;i<cl.length-1;i++){m.lineWidth=cl[i][2]*2.3;m.beginPath();m.moveTo(cl[i][0],cl[i][1]);m.lineTo(cl[i+1][0],cl[i+1][1]);m.stroke()}}
+  w.save();w.setTransform(1,0,0,1,0,0);w.globalAlpha=.3;w.shadowColor='#8a755a';w.shadowBlur=10*kw;w.shadowOffsetX=-(ww+50);w.drawImage(mc,ww+50,0);w.restore();
+  const g=w.createRadialGradient(880,540,2,880,540,60);g.addColorStop(0,'rgba(190,64,34,.55)');g.addColorStop(1,'rgba(190,64,34,0)');w.fillStyle=g;w.fillRect(800,460,160,160);
+  // sharp layers
+  c.fillStyle='#a6b9b1';c.fillRect(0,0,cv.width,cv.height);c.setTransform(k,0,0,k,-rect[0]*k,-rect[1]*k);c.imageSmoothingEnabled=true;c.drawImage(seaOv,W0,H0,GW*G,GH*G);
+  const LP=new Path2D(landD);c.fillStyle='#e8d8b1';c.fill(LP,'evenodd');c.save();c.clip(LP,'evenodd');
+  c.drawImage(wc,rect[0],rect[1],ww/kw,wh/kw);c.drawImage(landOv,W0,H0,GW*G,GH*G);c.restore();
+  c.globalCompositeOperation='multiply';c.drawImage(stain,W0,H0,stain.width*5,stain.height*5);c.globalCompositeOperation='source-over';
+  return cv}
+function grain(){const cv=document.createElement('canvas');cv.width=cv.height=256;const c=cv.getContext('2d'),id=c.createImageData(256,256),D=id.data,rr=rng(3);
+  for(let i=0;i<256*256;i++){const v=rr(),o=i*4;if(v<.14){D[o]=58;D[o+1]=40;D[o+2]=22;D[o+3]=Math.round(10+rr()*34)}else if(v>.93){D[o]=255;D[o+1]=250;D[o+2]=236;D[o+3]=Math.round(10+rr()*26)}}
+  c.putImageData(id,0,0);return cv.toDataURL()}
+
+/* ---------------- icons (drawn in a 24 px box around 0,0) ---------------- */
+const IC={
+ tower:[['f','M-2.6 7.5L-2.1-4.5L-3.8-8.6L-1.4-5.8L0-9.6L1.4-5.8L3.8-8.6L2.1-4.5L2.6 7.5Z'],['s','M-6 7.6H6']],
+ moon:[['f','M-2.4 7.5L-2-3.4L0-7L2-3.4L2.4 7.5Z'],['f','M5.6-9.4A4.2 4.2 0 1 0 5.6-1A3.2 3.2 0 1 1 5.6-9.4Z'],['s','M-6 7.6H6']],
+ dark:[['f','M-3.6 7.5L-2.6-1.5L-4.4-3.6L-2-4.6L-2.6-9.2L0-6.8L2.6-9.2L2-4.6L4.4-3.6L2.6-1.5L3.6 7.5Z'],['r','M0-4.9m-1.5 0a1.5 1 0 1 0 3 0a1.5 1 0 1 0-3 0']],
+ city:[['l','M-8 7.5H8V4.4H-8Z'],['l','M-6 4.4H6V1.3H-6Z'],['l','M-4 1.3H4V-1.8H-4Z'],['f','M-1.1-1.8H1.1V-9H-1.1Z']],
+ hall:[['l','M-9 7.6Q0-3 9 7.6Z'],['f','M-4.4 3V-1.4L0-5.4L4.4-1.4V3Z'],['s','M-5.4-.6L0-6.6L5.4-.6']],
+ fort:[['l','M-7.5 7.5V-1.5H-5.5V-4H-3.5V-1.5H-1V-4H1V-1.5H3.5V-4H5.5V-1.5H7.5V7.5Z'],['f','M-1.8 7.5V3.4A1.8 1.8 0 0 1 1.8 3.4V7.5Z'],['f','M-3-4V-8.6H-1V-7H1V-8.6H3V-4Z']],
+ keep:[['f','M-4.6 7.5L-3.8 1H-2.8L-2.3-3.6H-1.4L-1-8.4H1L1.4-3.6H2.3L2.8 1H3.8L4.6 7.5Z'],['r','M0-5.8m-.9 0a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0']],
+ gate:[['f','M-8.6 7.5V-5.6L-7-8L-5.4-5.6V7.5Z'],['f','M5.4 7.5V-5.6L7-8L8.6-5.6V7.5Z'],['l','M-5.4 7.5V-1.6H5.4V7.5Z'],['s','M-2.7-1.6V7.5M0-1.6V7.5M2.7-1.6V7.5']],
+ ruin:[['l','M-8.5 7.5V-.5Q-6-5-3.5-.5V7.5H-5.3V1Q-6-1-6.7 1V7.5Z'],['l','M-1.2 7.5V-1.5Q1.3-6 3.8-1.5V2L5.2-.6L6 3V7.5H4.2V1Q3.5-1 2.6 1V7.5Z'],['s','M-9.5 7.6H9.5']],
+ falls:[['l','M-9-7.5H1.5V7.5H-9Z'],['s','M3.2-6.2V6.4M5.4-5V6.4M7.6-6.2V6.4'],['s','M2 7.6Q5.4 5 8.8 7.6']],
+ tree:[['l','M0-9.2A6.4 5.8 0 1 1 0 2.4A6.4 5.8 0 1 1 0-9.2Z'],['f','M-1.1 7.6L-.8 1.6H.8L1.1 7.6Z'],['s','M-2.2-2.8Q0-1 2.2-3.4']],
+ hill:[['l','M-9.2 7.4Q0-11 9.2 7.4Z'],['f','M-1.6-1.6H1.6V-4.2H.8V-2.6H-.8V-4.2H-1.6Z'],['s','M2.4-.6L5.2 4.6M4.4-1.8L6.6 2.4']],
+ peak:[['l','M-9.4 7.5L0-9.2L9.4 7.5Z'],['f','M-3.2-3.4L0-9.2L3.2-3.4L1.4-2.2L0-3.6L-1.4-2.2Z'],['s','M1 -1L4.6 5.6']],
+ swords:[['s','M-6.8-6.8L6 6M6.8-6.8L-6 6'],['s','M-7.8-2.8L-2.8-7.8M7.8-2.8L2.8-7.8'],['f','M-6.6 4.6l2 2l-1.4 1.4l-2-2ZM6.6 4.6l-2 2l1.4 1.4l2-2Z']],
+ web:[['s','M0-9V9M-9 0H9M-6.4-6.4L6.4 6.4M6.4-6.4L-6.4 6.4'],['s','M0-3.2L2.3-2.3L3.2 0L2.3 2.3L0 3.2L-2.3 2.3L-3.2 0L-2.3-2.3ZM0-6.4L4.5-4.5L6.4 0L4.5 4.5L0 6.4L-4.5 4.5L-6.4 0L-4.5-4.5Z'],['f','M0 0m-1.6 0a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0']],
+ statue:[['l','M-6.4 7.6Q-6.4 1 0 .4Q6.4 1 6.4 7.6Z'],['l','M0-1.4A4 4.4 0 1 1 0-10.2A4 4.4 0 1 1 0-1.4Z'],['s','M-4.6-8.6l.9-1.2M-2.2-10.4l.4-1.3M.9-10.6l.2-1.3M3.4-9.6l.8-1.2M5-7.2l1.1-.7'],['f','M-1.6-6.2h.8v.8h-.8ZM.8-6.2h.8v.8h-.8Z']],
+ candle:[['s','M-8.5 4.8H8.5M-6 7.8H6'],['f','M0 2.2Q-3.8-1.8 0-8.6Q3.8-1.8 0 2.2Z'],['l','M0 1.4Q-1.6-.8 0-4.2Q1.6-.8 0 1.4Z']],
+ volcano:[['l','M-9.4 7.5L-2.6-3.8H2.6L9.4 7.5Z'],['r','M-2.6-3.8H2.6L1.4-1.2L.2-2.6L-1.2-1Z'],['s','M0-5.2Q-2.6-7.4 0-9.4Q2.6-11.2 1.2-13']],
+ spring:[['l','M-7.4 7.5V-1.6Q0-11 7.4-1.6V7.5Z'],['s','M-3.6 7.6V1.4Q0-4 3.6 1.4V7.6'],['s','M-6 5.8Q-3 4.4 0 5.8T6 5.8']],
+ star:[['f','M0-9.6L1.8-2.2L8.6-1.4L2.6 1.4L4 8.6L0 4L-4 8.6L-2.6 1.4L-8.6-1.4L-1.8-2.2Z'],['l','M0-3.6L1-1L3.6-.6L1.6 1L2.2 3.6L0 2.2L-2.2 3.6L-1.6 1L-3.6-.6L-1-1Z']],
+ leaf:[['l','M0 9Q-8.4 1 0-9.4Q8.4 1 0 9Z'],['s','M0 8.6V-8M0 3L-3.2-.4M0 3L3.2-.4M0-1.6L-2.4-4.4M0-1.6L2.4-4.4']],
+ horse:[['f','M-4.6 7.6L-3.4.4Q-5-5.4 .8-7.8L2.8-10.4L3.4-7.4Q7.6-5.4 8.4-1.4L6.2-.2Q3.8-2 2.6 0L3.8 7.6Z'],['l','M3.2-4.8m-.8 0a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0']],
+ flame:[['l','M-7 7.5V0L-2-4L3 0V7.5Z'],['f','M3.6 7.5Q.2 3.6 4.4-1.2Q4 2 6.2 1Q5.4-3.6 8.2-6.4Q7.6-1.8 9.6 1.6Q10.6 5.6 7.6 7.5Z']],
+ claw:[['s','M-5.6-7.6Q-3.2 0-6.6 7.6M-1.4-8.4Q.6 0-2 8.2M2.8-7.6Q4.6 0 2.4 7.6M6.8-6.4Q8 0 6.6 6.4']],
+ cave:[['l','M-9.4 7.5Q-8-6 0-8Q8-6 9.4 7.5Z'],['f','M-3.6 7.5V2.4Q0-3 3.6 2.4V7.5Z']],
+ rocks:[['l','M-9.4 7.5L-6.2-1.8L-3.4 2L0-7.4L3.6 1L6.4-3L9.4 7.5Z'],['s','M0-7.4L1.6-.4M6.4-3L7.2 2']],
+ mounds:[['l','M-9.6 7.5Q-6.2-2-2.4 7.5Z'],['l','M-4.6 7.5Q.4-6 5.2 7.5Z'],['l','M2.4 7.5Q6-.8 9.6 7.5Z'],['f','M-.6-5.4h1.2v-2.4h-1.2Z']],
+ herb:[['s','M0 8V-3M0 2Q-6 1-7.4-5Q-2.6-5.6 0 1M0-1Q5.6-2.2 6.8-8.2Q2.2-8.4 0-2.4'],['l','M-2.4 8.4Q0 5 2.4 8.4Z']],
+ region:[['l','M0-8L8 0L0 8L-8 0Z'],['f','M0-3.4L3.4 0L0 3.4L-3.4 0Z']]};
+
+/* ---------------- view ---------------- */
+const stage=$('#stage'),terrain=$('#terrain'),marks=$('#marks');
+const V={cx:(TT[0]+TT[2])/2,cy:(TT[1]+TT[3])/2,s:1.5,W:800,H:600};
+const sMin=()=>Math.min(V.W/WW,V.H/WH)*.98,sMax=9;
+function clampT(o){o.s=Math.max(sMin(),Math.min(sMax,o.s));const hw=V.W/2/o.s,hh=V.H/2/o.s;o.cx=WW>2*hw?Math.max(W0+hw,Math.min(W1-hw,o.cx)):(W0+W1)/2;o.cy=WH>2*hh?Math.max(H0+hh,Math.min(H1-hh,o.cy)):(H0+H1)/2;return o}
+const proj=(x,y)=>[(x-V.cx)*V.s+V.W/2,(y-V.cy)*V.s+V.H/2],unproj=(X,Y)=>[(X-V.W/2)/V.s+V.cx,(Y-V.H/2)/V.s+V.cy];
+function fitT(b,pad){const s=Math.min((V.W-2*pad)/(b[2]-b[0]),(V.H-2*pad)/(b[3]-b[1]));return clampT({cx:(b[0]+b[2])/2,cy:(b[1]+b[3])/2,s})}
+let raf=0,lastK=-1,lastPs=-1,anim=0;const req=()=>{if(!raf)raf=requestAnimationFrame(draw)};
+function setW(){const k=Math.max(.42,Math.min(1.3,.66+.3*Math.log2(V.s/1.6)));if(Math.abs(k-lastK)<.015)return;lastK=k;const st=terrain.style,px=v=>v.toFixed(2)+'px';
+  st.setProperty('--wc',px(Math.max(.95,1.45*k)));st.setProperty('--wr',px(Math.max(.6,.85*k)));st.setProperty('--wl',px(Math.max(.7,1.05*k)));st.setProperty('--wd',px(Math.max(.7,1.1*k)));st.setProperty('--wg',px(.92*k));st.setProperty('--wt',px(.78*k));st.setProperty('--wp',px(Math.max(1,1.5*k)));
+  for(let i=1;i<=6;i++)st.setProperty('--rv'+i,px(Math.max(.55,(.45+.48*i)*Math.max(.7,k))))}
+function draw(){raf=0;const hw=V.W/2/V.s,hh=V.H/2/V.s;terrain.setAttribute('viewBox',`${(V.cx-hw).toFixed(3)} ${(V.cy-hh).toFixed(3)} ${(2*hw).toFixed(3)} ${(2*hh).toFixed(3)}`);setW();placeBases();const rg=document.getElementById('regs');if(rg)rg.style.opacity=Math.max(.24,Math.min(1,2.3/V.s)).toFixed(2);drawRoutes();layout();scaleBar()}
+function flyTo(t,ms=850){clampT(t);if(reduce||!ms){V.cx=t.cx;V.cy=t.cy;V.s=t.s;req();return}const a={cx:V.cx,cy:V.cy,s:V.s},t0=performance.now(),l0=Math.log(a.s),l1=Math.log(t.s);anim=t0;
+  const step=now=>{if(anim!==t0)return;let u=Math.min(1,(now-t0)/ms);u=u<.5?4*u*u*u:1-((-2*u+2)**3)/2;V.s=Math.exp(l0+(l1-l0)*u);V.cx=a.cx+(t.cx-a.cx)*u;V.cy=a.cy+(t.cy-a.cy)*u;clampT(V);draw();if(u<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
+function zoomAt(m,f,from){const w=unproj(from[0],from[1]);V.s=Math.max(sMin(),Math.min(sMax,V.s*f));V.cx=w[0]-(m[0]-V.W/2)/V.s;V.cy=w[1]-(m[1]-V.H/2)/V.s;clampT(V);req()}
+function scaleBar(){const target=120/V.s,nice=[5,10,20,25,50,100,150,200,300,500,1000];let m=nice[0];for(const n of nice)if(n<=target)m=n;const px=m*V.s;$('#scale .bar').style.width=px.toFixed(0)+'px';const lg=m/3;$('#scale span').textContent=`${m} miles · ${Number.isInteger(lg)?lg:lg.toFixed(1)} leagues`}
+
+/* ---------------- routes (drawn in screen space) ---------------- */
+const RG={};
+function prepRoutes(){const box=$('#routes');for(const R of ROUTES){const g=document.createElementNS(NS,'g');g.setAttribute('class','rt on r-'+R.id);box.appendChild(g);
+  R.world=R.segs.map((sg,i)=>{const P=sg.pts.map(p=>typeof p==='string'?[BY[p].x,BY[p].y]:p);return rough(spline(P,false,1.5),false,1.6,6,800+i+R.id.charCodeAt(0),3)});
+  R.els=R.segs.map(sg=>{const sub=document.createElementNS(NS,'g');if(sg.dash)sub.setAttribute('class','dash');g.appendChild(sub);const h=document.createElementNS(NS,'path'),c=document.createElementNS(NS,'path'),a=document.createElementNS(NS,'path');h.setAttribute('class','rh');c.setAttribute('class','rc');a.setAttribute('class','ar');sub.append(h,c,a);return{h,c,a}});
+  R.g=g;RG[R.id]=R;
+  const[si,at,text]=R.lab,w=R.world[si],A=arcs(w),tgt=A[A.length-1]*at;let k=0;while(k<A.length-2&&A[k+1]<tgt)k++;const p=w[k],q=w[k+1];let ang=Math.atan2(q[1]-p[1],q[0]-p[0])*180/Math.PI;if(ang>90)ang-=180;if(ang<-90)ang+=180;
+  R.label={x:p[0],y:p[1],rot:ang,text,cls:'rl',minS:R.id==='fel'?.5:.9,col:R.id==='G'?'#2e2318':R.c,route:R.id}}}
+function drawRoutes(){for(const R of ROUTES){R.world.forEach((w,i)=>{const E=R.els[i];let pts=[],last=null;for(const p of w){const s=proj(p[0],p[1]);if(!last||Math.abs(s[0]-last[0])+Math.abs(s[1]-last[1])>2.5){pts.push(s);last=s}}
+    const tail=proj(w[w.length-1][0],w[w.length-1][1]);pts.push(tail);
+    if(R.off){pts=pts.map((p,j)=>{const a=pts[Math.max(0,j-1)],b=pts[Math.min(pts.length-1,j+1)],dx=b[0]-a[0],dy=b[1]-a[1],m=Math.hypot(dx,dy)||1;return[p[0]-dy/m*R.off,p[1]+dx/m*R.off]})}
+    let d='';for(let j=0;j<pts.length;j++)d+=(j?'L':'M')+pts[j][0].toFixed(1)+' '+pts[j][1].toFixed(1);E.h.setAttribute('d',d);E.c.setAttribute('d',d);
+    let ad='';if(R.id!=='fel'){let acc=0,next=70;for(let j=1;j<pts.length;j++){const a=pts[j-1],b=pts[j],L=Math.hypot(b[0]-a[0],b[1]-a[1]);while(acc+L>=next){const t=(next-acc)/L,x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t,ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L;ad+=`M${(x-ux*4-uy*3.6).toFixed(1)} ${(y-uy*4+ux*3.6).toFixed(1)}L${(x+ux*2).toFixed(1)} ${(y+uy*2).toFixed(1)}L${(x-ux*4+uy*3.6).toFixed(1)} ${(y-uy*4-ux*3.6).toFixed(1)}`;next+=150}acc+=L}}
+    E.a.setAttribute('d',ad)})}}
+
+/* ---------------- labels and pins ---------------- */
+const mctx=document.createElement('canvas').getContext('2d');
+const FONT={pl:'15.5px "IM Fell English"',pl3:'14px "IM Fell English"',plon:'17px "IM Fell English"',tw:'14px "IM Fell English"',mt:'italic 13.5px "IM Fell English"',rvl:'italic 13.5px "IM Fell English"',tr:'italic 14px "IM Fell English"',fn:'italic 16px "IM Fell English"',rl:'italic 14.5px "IM Fell English"'};
+const LS={mt:.14,rvl:.03,fn:.07};const FS={mt:13.5,rvl:13.5,tr:14,fn:16,rl:14.5,tw:14};
+const meas=(t,f,cls)=>{mctx.font=f+', Georgia, serif';return mctx.measureText(t).width+(LS[cls]||0)*(FS[cls]||14)*(t.length-1)};
+const PINS=[],FREEL=[],TOWNL=[];
+function mkText(parent,cls,text){const t=document.createElementNS(NS,'text');t.setAttribute('class',cls);t.textContent=text;parent.appendChild(t);return t}
+function prepMarks(){
+  const fl=$('#flabels'),tw=$('#towns'),rl=$('#rlabels'),pins=$('#pins');
+  for(const f of FREE){const t=mkText(fl,f[5],f[0]);t.setAttribute('text-anchor','middle');t.setAttribute('dy','.35em');FREEL.push({x:f[1],y:f[2],rot:f[3],minS:f[4],cls:f[5],text:f[0],el:t})}
+  for(const R of ROUTES){const L=R.label,t=mkText(rl,'rl',L.text);t.setAttribute('text-anchor','middle');t.setAttribute('dy','-.55em');t.style.fill=L.col;L.el=t;FREEL.push(L)}
+  for(const[n,x,y,m]of TOWNS){const g=document.createElementNS(NS,'g');const c=document.createElementNS(NS,'circle');c.setAttribute('r','2.8');c.setAttribute('class','tdot');g.appendChild(c);const t=mkText(g,'tw',n);tw.appendChild(g);TOWNL.push({x,y,minS:m,text:n,g,t})}
+  for(const p of PL){const g=document.createElementNS(NS,'g');g.setAttribute('class','pin'+(p.film==='only'?' fo':''));g.setAttribute('data-id',p.id);g.setAttribute('tabindex','0');g.setAttribute('role','button');g.setAttribute('aria-label',p.n);
+    let s=`<g class="ico"><circle class="ring" r="16.5"/><circle class="disc" r="12.6"/><g transform="scale(.96)">`;for(const[c,d]of IC[p.ic])s+=`<path class="${c}" d="${d}"/>`;g.innerHTML=s+'</g></g>';
+    const t=mkText(g,'pl'+(p.imp===3?' i3':''),p.n);pins.appendChild(g);PINS.push({p,g,t,ico:g.querySelector('.ico')})}
+  remeasure()}
+function remeasure(){for(const L of FREEL){L.w=meas(L.text,FONT[L.cls],L.cls);L.h=FS[L.cls]||14}for(const T of TOWNL)T.w=meas(T.text,FONT.tw,'tw');for(const P of PINS){P.w=meas(P.p.n,P.p.imp===3?FONT.pl3:FONT.pl,'pl');P.won=meas(P.p.n,FONT.plon,'pl')}}
+const S={sel:null,focus:null,filter:'all',q:''};
+const cand=r=>[[r+4,5,'start'],[-r-4,5,'end'],[0,-r-6,'middle'],[0,r+16,'middle'],[r*.7+2,-r*.7-3,'start'],[r*.7+2,r*.7+12,'start'],[-r*.7-2,-r*.7-3,'end'],[-r*.7-2,r*.7+12,'end'],[0,-r-22,'middle'],[0,r+32,'middle'],[r+4,-13,'start'],[r+4,23,'start'],[-r-4,-13,'end'],[-r-4,23,'end']];
+function layout(){
+  const boxes=[],hit=b=>{if(b[0]<4||b[1]<4||b[2]>V.W-4||b[3]>V.H-4)return true;for(const c of boxes)if(b[0]<c[2]&&b[2]>c[0]&&b[1]<c[3]&&b[3]>c[1])return true;return false},M=40,inV=(X,Y)=>X>-M&&Y>-M&&X<V.W+M&&Y<V.H+M;
+  const sr=stage.getBoundingClientRect();for(const id of['views','tools','scale','cart']){const e=document.getElementById(id);if(!e||e.hidden||!e.offsetParent)continue;const r=e.getBoundingClientRect();if(r.width)boxes.push([r.left-sr.left-4,r.top-sr.top-4,r.right-sr.left+4,r.bottom-sr.top+4])}
+  const ps=Math.max(.6,Math.min(1,V.s/1.5)),pr=13*ps,CAND=cand(pr);if(ps!==lastPs){lastPs=ps;for(const P of PINS)P.ico.setAttribute('transform',`scale(${ps.toFixed(3)})`)}
+  for(const P of PINS){const[X,Y]=proj(P.p.x,P.p.y);P.X=X;P.Y=Y;P.vis=inV(X,Y);P.g.style.display=P.vis?'':'none';if(P.vis){P.g.setAttribute('transform',`translate(${X.toFixed(1)} ${Y.toFixed(1)})`);boxes.push([X-pr,Y-pr,X+pr,Y+pr])}}
+  const order=PINS.filter(P=>P.vis).sort((a,b)=>(b.p.id===S.sel)-(a.p.id===S.sel)||a.p.imp-b.p.imp);
+  for(const P of order){const on=P.p.id===S.sel,w=on?P.won:P.w,fs=on?17:P.p.imp===3?14:15.5;let ok=false;
+    if(on||V.s>=(P.p.imp===3?1.25:P.p.imp===2?.7:0)){for(const[dx,dy,an]of CAND){const x=P.X+dx,y=P.Y+dy,x0=an==='start'?x:an==='end'?x-w:x-w/2,b=[x0-2,y-fs*.78,x0+w+2,y+fs*.28];if(on||!hit(b)){boxes.push(b);P.t.setAttribute('x',dx);P.t.setAttribute('y',dy);P.t.setAttribute('text-anchor',an);ok=true;break}}}
+    P.t.style.display=ok?'':'none'}
+  const rest=[];for(const T of TOWNL)rest.push({T,pri:1+T.minS});for(const L of FREEL)rest.push({L,pri:L.cls==='rl'?.4:L.cls==='mt'?.9+L.minS*.3:L.cls==='fn'?1.1+L.minS*.2:1.5+L.minS*.3});rest.sort((a,b)=>a.pri-b.pri);
+  for(const r of rest){if(r.T){const T=r.T,[X,Y]=proj(T.x,T.y);let ok=false;if(V.s>=T.minS&&inV(X,Y)){const db=[X-3,Y-3,X+3,Y+3];if(!hit(db)){for(const[dx,an]of[[6,'start'],[-6,'end']]){const x0=an==='start'?X+dx:X+dx-T.w,b=[x0-2,Y-11,x0+T.w+2,Y+5];if(!hit(b)){boxes.push(b,db);T.t.setAttribute('x',dx);T.t.setAttribute('y',4.5);T.t.setAttribute('text-anchor',an);ok=true;break}}}}T.g.style.display=ok?'':'none';if(ok)T.g.setAttribute('transform',`translate(${X.toFixed(1)} ${Y.toFixed(1)})`);continue}
+    const L=r.L,[X,Y]=proj(L.x,L.y);let ok=false;
+    if(V.s>=L.minS&&inV(X,Y)&&!(L.route&&S.focus&&S.focus!==L.route)&&!(L.route&&!routeOn(L.route))){const a=L.rot*Math.PI/180,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a)),hw=(L.w*c+L.h*s)/2+2,hh=(L.w*s+L.h*c)/2+2;let cx=X,cy=Y;if(L.cls==='rl'){cx+=Math.sin(a)*12;cy-=Math.cos(a)*12}
+      const b=[cx-hw,cy-hh,cx+hw,cy+hh];if(!hit(b)){boxes.push(b);ok=true;L.el.setAttribute('transform',`translate(${X.toFixed(1)} ${Y.toFixed(1)}) rotate(${L.rot})`)}}
+    L.el.style.display=ok?'':'none'}}
+const routeOn=id=>S.filter!=='book'||id!=='film';
+
+/* ---------------- panel ---------------- */
+const RC={F:'#b0262c',A:'#15695a',M:'#c27812',G:'#f7f2e6'};
+const who=id=>Object.keys(RC).filter(r=>RG[r].stops.some(s=>s[0]===id));
+const chapterLine=p=>p.ch.map(c=>{const b=c.startsWith('IV')?'IV':'III';return`Book ${b}, ${c.slice(b.length)}: ${CH[c]}`});
+const pass=p=>S.filter==='all'||(S.filter==='book'?p.book!=='none':['tt','ext','only'].includes(p.film));
+function renderRoads(){$('#roads').innerHTML=ROUTES.map(R=>{const n=R.stops?R.stops.length:0;return`<button type="button" class="road" data-r="${R.id}" aria-pressed="${S.focus===R.id}"><span class="sw ${R.id}" style="--c:${R.c}"></span><span class="rn">${esc(R.n)}<small>${esc(R.dates)}${n&&R.id!=='film'?' · '+n+' stops':''}</small></span><span class="go">${S.focus===R.id?'Showing':'Follow'}</span></button>`}).join('')}
+function itemHTML(p,date,note){const d=who(p.id).map(r=>`<i class="${r==='G'?'G':''}" style="--c:${RC[r]}"></i>`).join('');const ft=p.film==='only'?'<span class="tag fo">Film only</span>':'';
+  return`<button type="button" class="item${S.sel===p.id?' on':''}" data-id="${p.id}"><span class="nm">${esc(p.n)}<span class="dots">${d}</span></span><span class="dt">${esc(date!=null?date:(p.date||'').replace(' 3019',''))}</span><span class="sub">${note?esc(note):esc(p.ch.length?'Book '+(p.ch[0].startsWith('IV')?'IV':'III')+', ch. '+p.ch.map(c=>c.replace(/^I+V?/,'')).join(', '):p.book==='none'?'Not in the book':'Ahead, in Book VI')} ${ft}</span></button>`}
+function renderList(){const q=S.q.trim().toLowerCase(),R=S.focus&&RG[S.focus];let h='';
+  if(R&&R.stops){h+=`<div class="itin"><span>${esc(R.n)}, stop by stop</span><button type="button" class="lk" data-clear="1">Show every place</button></div>`;h+=R.stops.map(([id,d,n])=>itemHTML(BY[id],d,n)).join('')}
+  else{for(const[g,title]of GROUPS){const items=PL.filter(p=>p.g===g&&pass(p)&&(!q||(p.n+' '+p.aka).toLowerCase().includes(q)));if(items.length)h+=`<div class="grp">${esc(title)}</div>`+items.map(p=>itemHTML(p)).join('')}if(!h)h='<p class="lede">No place by that name. Try “Rohan” or “Ithilien”.</p>'}
+  $('#list').innerHTML=h}
+function renderDetail(){const el=$('#detail'),p=BY[S.sel];if(!p){el.hidden=true;el.innerHTML='';return}el.hidden=false;
+  const chips=[...(p.date?[p.date]:[]),...chapterLine(p)].map(c=>`<span class="chip">${esc(c)}</span>`).join('')+`<span class="chip${p.film==='only'?' fo':''}">${esc(FILM[p.film])}</span>`;
+  const w=who(p.id).map(r=>`<span><i class="${r==='G'?'G':''}" style="--c:${RC[r]}"></i>${esc(RG[r].n)}</span>`).join('');
+  let nav='';const R=S.focus&&RG[S.focus];if(R&&R.stops){const i=R.stops.findIndex(s=>s[0]===p.id&&(S.stop==null||true));const idx=S.stopIdx!=null&&R.stops[S.stopIdx]&&R.stops[S.stopIdx][0]===p.id?S.stopIdx:i;if(idx>=0){const pv=R.stops[idx-1],nx=R.stops[idx+1];nav=`<div class="nav"><button type="button" data-step="${idx-1}" ${pv?'':'disabled'}>‹ ${pv?esc(BY[pv[0]].n):'Start'}</button><button type="button" data-step="${idx+1}" ${nx?'':'disabled'}>${nx?esc(BY[nx[0]].n):'End'} ›</button></div>`}}
+  const two=p.two?'<p><i>One of the two towers of the title, by the note at the end of The Fellowship of the Ring.</i></p>':'';
+  el.innerHTML=`<button type="button" class="x" aria-label="Close">×</button><h2>${esc(p.n)}</h2><p class="aka">${esc(p.aka)}</p><div class="meta">${chips}</div><h3>In the book</h3><p>${esc(p.t)}</p>${two}<h3>In the film</h3><p>${esc(p.f)}</p>${w?`<div class="who">${w}</div>`:''}${nav}`}
+function applyPins(){const R=S.focus&&RG[S.focus],set=R&&R.stops?new Set(R.stops.map(s=>s[0])):null;
+  for(const P of PINS){const p=P.p;P.g.classList.toggle('on',p.id===S.sel);P.g.classList.toggle('dim',!pass(p)||(set?!set.has(p.id):false))}
+  for(const R2 of ROUTES)R2.g.classList.toggle('on',!S.focus||S.focus===R2.id);if(S.focus)$('#app').dataset.focus=S.focus;else delete $('#app').dataset.focus;
+  for(const R2 of ROUTES)if(R2.id==='film')R2.g.style.display=routeOn('film')?'':'none'}
+function refresh(){renderRoads();renderList();renderDetail();applyPins();req()}
+function select(id,fly=true,stopIdx=null){if(id&&!BY[id])return;S.sel=id;S.stopIdx=stopIdx;refresh();
+  try{history.replaceState(null,'',id?'#'+id:location.pathname+location.search)}catch(e){}
+  if(id&&fly){const p=BY[id];flyTo({cx:p.x,cy:p.y,s:Math.max(V.s,2.8)})}
+  if(id&&!poster){const pn=$('#panel');pn.scrollTo({top:$('#detail').offsetTop-12,behavior:reduce?'auto':'smooth'})}}
+function routeBounds(R){let b=[1e9,1e9,-1e9,-1e9];for(const w of R.world)for(const p of w){b[0]=Math.min(b[0],p[0]);b[1]=Math.min(b[1],p[1]);b[2]=Math.max(b[2],p[0]);b[3]=Math.max(b[3],p[1])}if(R.id==='film')b=[Math.min(b[0],330),Math.min(b[1],-10),Math.max(b[2],740),Math.max(b[3],610)];return b}
+function focusRoute(id){S.focus=S.focus===id?null:id;if(S.focus){const R=RG[S.focus];flyTo(fitT(routeBounds(R),48),900)}refresh()}
+
+/* ---------------- input ---------------- */
+const pos=e=>{const r=stage.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+const ptr=new Map();let moved=0,pinch=null,downPin=null;
+stage.addEventListener('pointerdown',e=>{if(e.target.closest('.ctl'))return;stage.setPointerCapture(e.pointerId);ptr.set(e.pointerId,pos(e));moved=0;anim=0;downPin=e.target.closest&&e.target.closest('.pin');stage.classList.add('drag')});
+stage.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;const p=pos(e),o=ptr.get(e.pointerId);ptr.set(e.pointerId,p);
+  if(ptr.size===1){const dx=p[0]-o[0],dy=p[1]-o[1];moved+=Math.abs(dx)+Math.abs(dy);V.cx-=dx/V.s;V.cy-=dy/V.s;clampT(V);req()}
+  else if(ptr.size===2){const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];if(pinch)zoomAt(m,d/pinch.d,pinch.m);pinch={d,m};moved+=20}});
+const up=e=>{if(!ptr.has(e.pointerId))return;ptr.delete(e.pointerId);if(ptr.size<2)pinch=null;if(!ptr.size){stage.classList.remove('drag');if(moved<6&&downPin)select(downPin.dataset.id)}};
+stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
+stage.addEventListener('wheel',e=>{e.preventDefault();anim=0;const k=e.deltaMode===1?16:1;zoomAt(pos(e),Math.exp(-e.deltaY*k*(e.ctrlKey?.01:.0018)),pos(e))},{passive:false});
+stage.addEventListener('dblclick',e=>{if(e.target.closest('.ctl,.pin'))return;const w=unproj(...pos(e));flyTo({cx:w[0],cy:w[1],s:V.s*2},450)});
+stage.addEventListener('keydown',e=>{const pin=e.target.closest&&e.target.closest('.pin');if(pin&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select(pin.dataset.id);return}
+  const k=e.key,m={ArrowLeft:[-80,0],ArrowRight:[80,0],ArrowUp:[0,-80],ArrowDown:[0,80]};if(m[k]){e.preventDefault();V.cx+=m[k][0]/V.s;V.cy+=m[k][1]/V.s;clampT(V);req()}
+  else if(k==='+'||k==='='){flyTo({cx:V.cx,cy:V.cy,s:V.s*1.6},300)}else if(k==='-'||k==='_'){flyTo({cx:V.cx,cy:V.cy,s:V.s/1.6},300)}else if(k==='Escape')select(null,false)});
+$('#zin').onclick=()=>flyTo({cx:V.cx,cy:V.cy,s:V.s*1.7},350);$('#zout').onclick=()=>flyTo({cx:V.cx,cy:V.cy,s:V.s/1.7},350);
+const setView=w=>{$('#v-tt').setAttribute('aria-pressed',w==='tt');$('#v-all').setAttribute('aria-pressed',w==='all');flyTo(w==='tt'?fitT(TT,16):fitT([W0,H0,W1,H1],0),900)};
+$('#v-tt').onclick=()=>setView('tt');$('#v-all').onclick=()=>setView('all');
+$('#panel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.r)focusRoute(b.dataset.r);else if(b.dataset.id){const R=S.focus&&RG[S.focus];const idx=R&&R.stops?[...b.parentNode.children].filter(x=>x.classList.contains('item')).indexOf(b):null;select(b.dataset.id,true,idx)}
+  else if(b.dataset.go)select(b.dataset.go);else if(b.dataset.clear){S.focus=null;refresh()}else if(b.classList.contains('x'))select(null,false);
+  else if(b.dataset.step!=null){const R=RG[S.focus],i=+b.dataset.step;if(R&&R.stops[i])select(R.stops[i][0],true,i)}
+  else if(b.dataset.f){S.filter=b.dataset.f;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));refresh()}});
+$('#q').addEventListener('input',e=>{S.q=e.target.value;renderList()});
+addEventListener('hashchange',()=>{const id=location.hash.slice(1);if(BY[id]&&id!==S.sel)select(id)});
+
+/* ---------------- start ---------------- */
+function build(){
+  prepForests();buildShapes();const L=glyphLayer();overlays();
+  const tg=$('#tg');let s='';
+  const base=paintBase([W0,H0,W1,H1],poster?1:1.5);
+  s+=ripples();s+=`<path class="dot" d="${L.dots}"/><path class="pool" d="${L.pools}"/><path class="tuft" d="${L.tufts}"/>`+L.roads+L.glyphs+L.rv;
+  s+=`<path class="coast" d="${dPath(coastPts)}${islandPts.map(p=>dPath(p,true)).join('')}"/><path class="lake" d="${lakePts.map(p=>dPath(p,true)).join('')}"/>`;
+  s+='<g id="regs">';for(const[n,x,y,f,rot,o]of REGIONS)s+=`<text class="reg" x="${x}" y="${y}" font-size="${f}" letter-spacing="${(f*.32).toFixed(1)}" text-anchor="middle" opacity="${o}"${rot?` transform="rotate(${rot} ${x} ${y})"`:''}>${esc(n.toUpperCase())}</text>`;
+  s+='</g>';for(const[n,x,y,f,ls]of SEAS)s+=`<text class="sea" x="${x}" y="${y}" font-size="${f}" letter-spacing="${(f*ls).toFixed(1)}" text-anchor="middle" opacity=".6">${esc(n)}</text>`;
+  s+=compass(-210,640,58);tg.innerHTML=s;
+  addBase(base,[W0,H0,W1,H1],poster?1:1.5);
+  $('#grain').style.backgroundImage=`url(${grain()})`;
+  prepRoutes();prepMarks();
+}
+const BASES=[];function addBase(cv,rect,k){cv.className='base';stage.insertBefore(cv,terrain);BASES.push({cv,rect,k})}
+function placeBases(){for(const B of BASES){const[X,Y]=proj(B.rect[0],B.rect[1]);B.cv.style.transform=`translate(${X.toFixed(2)}px,${Y.toFixed(2)}px) scale(${(V.s/B.k).toFixed(5)})`}}
+function sizeUp(){const r=stage.getBoundingClientRect();V.W=r.width||800;V.H=r.height||600}
+function start(){
+  if(poster){document.body.classList.add('poster');$('#cart').hidden=false}
+  sizeUp();build();
+  const id=location.hash.slice(1);
+  const v=poster==='full'?fitT([W0,H0,W1,H1],0):fitT(TT,poster?10:16);V.cx=v.cx;V.cy=v.cy;V.s=v.s;
+  if(poster==='full'){$('#v-all').setAttribute('aria-pressed','true');$('#v-tt').setAttribute('aria-pressed','false')}
+  if(poster){const k=Math.min(7,V.s*(devicePixelRatio||1)),hw=V.W/2/V.s,hh=V.H/2/V.s,rect=[V.cx-hw,V.cy-hh,V.cx+hw,V.cy+hh];addBase(paintBase(rect,k),rect,k)}
+  if(BY[id]){S.sel=id;const p=BY[id];V.cx=p.x;V.cy=p.y;V.s=Math.max(V.s,2.8);clampT(V)}
+  refresh();draw();$('#load').classList.add('done');
+  new ResizeObserver(()=>{sizeUp();clampT(V);req()}).observe(stage);
+  const fonts=['15px "IM Fell English"','italic 15px "IM Fell English"','15px "IM Fell English SC"','16px "EB Garamond"'];
+  Promise.race([Promise.all(fonts.map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,3000))]).then(()=>{remeasure();lastK=-1;req();requestAnimationFrame(()=>{document.body.dataset.ready='1'})});
+}
+setTimeout(start,30);
+}
+</script>
+</body>
+</html>

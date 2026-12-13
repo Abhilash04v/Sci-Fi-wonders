@@ -74,6 +74,10 @@ Each scene file exports a `meta` object (name, blurb, accent colour) and a `crea
 
 To stay smooth on phones, the app keeps only the map and the few most recently visited wonders loaded, and lowers its drawing resolution if frames start to slow down.
 
+## Also here: The Two Towers map
+
+[`middle-earth/`](middle-earth/) is a separate, single-file page: a hand-drawn style map of Middle-earth with every place in *The Two Towers*, the routes of each company, and notes on the book and the 2002 film. Open `middle-earth/index.html`, or see [its README](middle-earth/README.md).
+
 ## Ideas for later phases
 
 - More legends from new angles: walking among the trees of Endor's forest moon, the lava rivers of Mustafar, the ocean storms of Kamino.
