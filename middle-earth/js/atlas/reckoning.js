@@ -1,13 +1,17 @@
 // Dates across the Ages, laid end to end on one number line so they can be compared.
 //
 // Write dates as strings: 'SA 1600', 'TA 2002', 'TA 3019-03-25', 'FA 1'.
-// The Tale of Years gives the days of the War of the Ring in our month names, so those are used too.
+// The Tale of Years gives the days of the War of the Ring in Shire Reckoning, under our month names: every
+// month has thirty days, so there is a 29 and a 30 February (the Entmoot begins on the 30th). The few days
+// that stand outside the Shire's months (Yule, the Lithedays) are left out, making a year of 360 days.
 // The Second Age lasted 3441 years and the Third Age 3021; the number line counts from SA 1.
 
 const AGE_START = { SA: 0, TA: 3441, FA: 3441 + 3021 };
 const AGE_NAME = { SA: 'Second Age', TA: 'Third Age', FA: 'Fourth Age' };
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const MONTH_DAYS = Array(12).fill(30);
+/** Days in a year on this number line: twelve Shire months of thirty days. */
+export const DAYS_PER_YEAR = 360;
 const DAY_BEFORE = MONTH_DAYS.reduce((acc, d, i) => (acc.push(i ? acc[i - 1] + MONTH_DAYS[i - 1] : 0), acc), []);
 
 export const BEGINNING = -Infinity, END = Infinity;
@@ -22,7 +26,7 @@ export function reckon(when, fallback = null) {
   let frac = 0;
   if (m[3]) {
     const mo = +m[3] - 1, day = m[4] ? +m[4] : 1;
-    frac = (DAY_BEFORE[mo] + day - 1) / 365;
+    frac = (DAY_BEFORE[mo] + day - 1) / DAYS_PER_YEAR;
   }
   return AGE_START[age] + year + frac;
 }
@@ -32,7 +36,7 @@ export function parts(t) {
   const age = t > AGE_START.FA ? 'FA' : t > AGE_START.TA ? 'TA' : 'SA';
   const rel = t - AGE_START[age];
   const year = Math.floor(rel + 1e-9);
-  const doy = Math.round((rel - year) * 365);
+  const doy = Math.round((rel - year) * DAYS_PER_YEAR);
   let month = null, day = null;
   if (doy > 0) {
     month = DAY_BEFORE.findLastIndex((d) => d <= doy);

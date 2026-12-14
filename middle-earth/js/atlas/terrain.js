@@ -9,7 +9,7 @@ import { smooth } from './geom.js';
 
 export const MAX_GLOWS = 8;
 /** How many finer patches one layer of land can leave holes for. */
-export const MAX_HOLES = 12;
+export const MAX_HOLES = 16;
 
 // Uniforms every map shader shares (terrain, water, lines), so style, fog and time stay in step.
 export function makeShared() {

@@ -15,7 +15,7 @@ import { MapControls } from './controls.js';
 import { makeLandmark, makeGlow, sizeGlow } from './landmarks.js';
 import { makeSky } from './sky.js';
 import { Journey } from './journeys.js';
-import { reckon, stateAt, within } from './reckoning.js';
+import { reckon, stateAt, within, DAYS_PER_YEAR } from './reckoning.js';
 import { centroid, pointInPoly, polyArea, cumulative, along, bbox, nearestOnPath, smoothstep } from './geom.js';
 import { dist, bearing } from './world.js';
 
@@ -44,7 +44,7 @@ export const LAYERS = [
 export const KIND_LAYER = {
   fortress: 'works', tower: 'works', gate: 'works', city: 'works', ruin: 'works', camp: 'works', forge: 'works', fields: 'works',
   mountain: 'land', volcano: 'land', pass: 'land', vale: 'land', plain: 'land', water: 'land', river: 'land', lair: 'land',
-  hole: 'works', inn: 'works', house: 'works', bridge: 'works',
+  hole: 'works', inn: 'works', house: 'works', bridge: 'works', cave: 'land',
   detail: 'details', statue: 'details', stair: 'details', eye: 'details', tree: 'details', road: 'details',
   battle: 'battles', event: 'battles',
 };
@@ -505,7 +505,7 @@ export class Atlas {
       g.x += (pos.x - g.x) * Math.min(1, dt * 1.2);
       g.y += (pos.y - g.y) * Math.min(1, dt * 1.2);
     }
-    const day = Math.round(pos.t * 365);
+    const day = Math.round(pos.t * DAYS_PER_YEAR);
     if (force || day !== P.lastDay) { P.lastDay = day; this.setTime(pos.t); }
     if (force || pos.stop !== P.lastStop) { P.lastStop = pos.stop; this.emit('journey', P); }
     if (P.u >= 1 && P.playing) { P.playing = false; this.emit('journey', P); }

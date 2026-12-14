@@ -3,7 +3,7 @@
 import { Atlas, LAYERS, CERTAINTY } from './atlas/atlas.js';
 import { REGIONS, WORLD, PATCHES, unionBounds } from './regions/index.js';
 import { Search } from './atlas/search.js';
-import { reckon, format, stamp, parts, within } from './atlas/reckoning.js';
+import { reckon, format, stamp, parts, within, DAYS_PER_YEAR } from './atlas/reckoning.js';
 import { fmtMiles, fmtFeet, bearing, dist, LEAGUE } from './atlas/world.js';
 import { icon } from './atlas/icons.js';
 import { pathLength, polyArea, pointInPoly, bbox } from './atlas/geom.js';
@@ -279,7 +279,7 @@ function happeningsHtml(f) {
   if (!hs.length) return '';
   return `<h3 class="d-sec">What happened here</h3><ul class="d-list d-hap">${hs.map((h) => {
     const data = h.journey ? `data-journey="${esc(h.journey.id)}" data-stop="${h.stop}"` : `data-time="${h.t}"`;
-    const near = Math.abs(h.t - atlas.time) < 0.5 / 365 ? ' class="now"' : '';
+    const near = Math.abs(h.t - atlas.time) < 0.5 / DAYS_PER_YEAR ? ' class="now"' : '';
     const who = h.journey ? ` <span class="dist">· ${esc(h.journey.name)}</span>` : '';
     return `<li${near}><span class="when">${esc(format(h.t, { circa: h.moment?.circa }))}${who}</span><button class="link" ${data}>${esc(h.title)}</button>${h.text ? `<br>${esc(h.text)}` : ''}</li>`;
   }).join('')}</ul>`;
@@ -301,7 +301,7 @@ function insideHtml(f) {
 
 function journeyHtml(f) {
   const j = atlas.journeys.get(f.id);
-  const days = Math.round(j.span * 365);
+  const days = Math.round(j.span * DAYS_PER_YEAR);
   const head = `<dl class="d-facts"><dt>Who</dt><dd>${esc(f.who ?? '')}</dd><dt>When</dt><dd>${esc(format(j.start))} – ${esc(j.span < 2 ? format(j.end).replace(/^.*?, /, '') : format(j.end))}</dd>${days > 0 && j.span < 2 ? `<dt>Days</dt><dd>${days}</dd>` : ''}<dt>Distance</dt><dd>${esc(fmtMiles(j.length, { about: true, leagues: true }))} on this map</dd></dl>`;
   const stops = `<h3 class="d-sec">Stops</h3><ol class="d-list d-stops">${j.stops.map((s, i) =>
     `<li><div><span class="when">${esc(j.dateText(s.t))}${s.certainty === 'conjecture' ? ' · <span class="guess">place guessed</span>' : ''}</span><button class="link" data-journey="${esc(f.id)}" data-stop="${i}">${esc(s.title)}</button><br>${esc(s.text ?? '')}</div></li>`).join('')}</ol>`;

@@ -8,7 +8,7 @@
 // Playback runs on a 0..1 dial. Each leg gets a share of the dial that grows with both its length and
 // the time it took, so a seven-year siege does not freeze the playback and a dash across a plain is not a blur.
 import { cumulative, along } from './geom.js';
-import { reckon, format } from './reckoning.js';
+import { reckon, format, DAYS_PER_YEAR } from './reckoning.js';
 
 export class Journey {
   constructor(spec, placeAt) {
@@ -30,7 +30,7 @@ export class Journey {
     const w = [];
     for (let i = 1; i < this.stops.length; i++) {
       const a = this.stops[i - 1], b = this.stops[i];
-      const days = Math.max(0, (b.t - a.t) * 365);
+      const days = Math.max(0, (b.t - a.t) * DAYS_PER_YEAR);
       w.push(0.6 + Math.log1p(days) * 0.55 + (b.s - a.s) / 45);
     }
     const total = w.reduce((x, y) => x + y, 0) || 1;

@@ -34,6 +34,7 @@ export const ICONS = {
   house:    S('M2 10 10 3l8 7h-2v8H4v-8Z'),
   bridge:   S('M1 8h18v3c-2 0-3 2-3 6h-2a4 4 0 0 0-8 0H4c0-4-1-6-3-6Z'),
   tree:     S('M10 2c4 0 6.5 3 6.5 6.2S13.6 13 11 13v5H9v-5c-2.6 0-5.5-1.6-5.5-4.8S6 2 10 2Z'),
+  cave:     S('M1 18C1 9 5 3 10 3s9 6 9 15ZM6 18c0-5 2-8 4-8s4 3 4 8ZM14.5 7.5l1-1M5 8 4 7', 'fill-rule="evenodd"'),
   walker:   S('M10 2a2.5 2.5 0 1 1-.01 0ZM8 7h4l1 5h-2l1 6h-2l-1-4-1 4H6l1-6H5Z'),
 };
 

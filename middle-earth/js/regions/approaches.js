@@ -181,6 +181,14 @@ export default {
       related: ['henneth-annun'],
     },
     {
+      id: 'herb-dell', name: 'Herbs and stewed rabbit', kind: 'detail', at: [34.2, -66.4], rank: 5,
+      certainty: 'conjecture',
+      lore: [
+        'A green dell in North Ithilien, sweet with thyme, sage and bay. Sam made a small fire and stewed two rabbits that Gollum had caught, with herbs, and wished aloud for potatoes; Gollum would sooner have eaten them raw. The smoke drew Faramir’s Rangers, who found the hobbits there on the morning of 7 March 3019.',
+      ],
+      sources: ['TT IV.4 “Of Herbs and Stewed Rabbit”'],
+    },
+    {
       id: 'oliphaunt', name: 'Sam sees an Oliphaunt', kind: 'detail', at: [35.6, -64], rank: 5,
       certainty: 'conjecture',
       lore: ['In the woods of Ithilien Faramir’s men ambushed Southrons marching north. In the fight a mûmak, an oliphaunt, crashed past the hiding hobbits and away, and Sam saw the beast of the old Shire rhyme with his own eyes. The spot is a guess.'],

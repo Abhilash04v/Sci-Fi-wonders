@@ -5,20 +5,21 @@
 // characters only pass through in a told tale (Gandalf's ride, Boromir's road). Everything in this
 // file is placed by reading Tolkien's maps; most of it is marked as such.
 //
-// Same format as mordor.js; see the notes at its top.
+// Same format as mordor.js; see the notes at its top. Rohan, Fangorn, Isengard and Edoras, sketched here at
+// first, are drawn in detail in rohan.js; this file still raises and greens their ground.
+
+import { ROHAN, FANGORN } from './rohan.js';
 
 const H = (from, to, status, extra = {}) => ({ from, to, status, ...extra });
 
 // ------------------------------------------------------------------ shapes
 const ERIADOR = [[-955, -730], [-480, -730], [-470, -650], [-478, -560], [-500, -500], [-515, -430], [-545, -340], [-600, -260], [-660, -210], [-955, -200]];
 const RHOVANION = [[-430, -730], [120, -730], [160, -560], [90, -380], [-60, -300], [-200, -290], [-330, -320], [-410, -400], [-430, -520]];
-const ROHAN = [[-428, -245], [-330, -262], [-200, -258], [-90, -240], [-48, -205], [-60, -140], [-110, -70], [-240, -56], [-360, -88], [-430, -150]];
 const ANORIEN = [[-130, -58], [-70, -120], [-40, -150], [-25, -100], [-20, -40], [-40, -8], [-90, -15]];
 const SOUTH_GONDOR = [[-470, -40], [-300, -20], [-120, 10], [-40, 40], [-40, 180], [-470, 180]];
 const DUNLAND = [[-580, -330], [-500, -300], [-455, -210], [-520, -150], [-610, -220]];
 const ENEDWAITH = [[-700, -210], [-560, -140], [-470, -40], [-600, 20], [-800, -60], [-860, -160]];
 const MIRKWOOD = [[-360, -730], [-160, -730], [-130, -620], [-150, -500], [-230, -455], [-320, -470], [-350, -590]];
-const FANGORN = [[-425, -262], [-355, -268], [-332, -225], [-350, -182], [-410, -175], [-428, -215]];
 const ETTENMOORS = [[-655, -730], [-480, -730], [-478, -665], [-560, -648], [-650, -668]];
 const GLADDEN_FIELDS = [[-404, -520], [-384, -522], [-378, -500], [-396, -496], [-406, -506]];
 const GAP = [[-445, -175], [-405, -168], [-385, -110], [-425, -95], [-460, -120]];
@@ -95,23 +96,6 @@ export default {
       sources: ['FR II.2 “The Council of Elrond”', 'App. B'],
     },
     {
-      id: 'isen', name: 'Isen', kind: 'river', path: [[-412, -165], [-413, -145], [-418, -122], [-440, -110], [-480, -95], [-540, -70], [-600, -40]], width: 2,
-      carve: { width: 2.2, floor: [1500, 1250, 1000, 800, 600, 400, 200] },
-      names: [{ name: 'Angren', lang: 'Sindarin', meaning: 'Iron (river)' }, { name: 'Isen' }],
-      labels: [{ t: 0.5, minPx: 3 }],
-      certainty: 'maps',
-      lore: ['The river rising under Methedras that runs through Isengard and south through the Gap of Rohan before turning west to the sea. The Fords of Isen carried the road from Rohan into Eriador.'],
-      sources: ['TT III.8 “The Road to Isengard”'],
-    },
-    {
-      id: 'entwash', name: 'Entwash', kind: 'river', path: [[-345, -205], [-300, -196], [-240, -190], [-170, -198], [-110, -205], [-72, -204], [-56, -205]], width: 2,
-      carve: { width: 2.2, floor: [1150, 950, 820, 650, 480, 360, 310] },
-      labels: [{ t: 0.5, minPx: 2 }],
-      certainty: 'maps',
-      lore: ['The river that runs out of Fangorn Forest east across Rohan to the Anduin, ending in the marshes of the Wetwang below Rauros.'],
-      sources: ['TT III.2 “The Riders of Rohan”'],
-    },
-    {
       id: 'gladden', name: 'Gladden', kind: 'river', path: [[-470, -560], [-445, -540], [-420, -522], [-400, -510], [-382, -505]], width: 1.8,
       carve: { width: 2, floor: [1800, 1300, 1000, 900, 850] },
       names: [{ name: 'Sîr Ninglor', lang: 'Sindarin' }],
@@ -130,7 +114,7 @@ export default {
       sources: ['FR I.9 “At the Sign of the Prancing Pony”', 'FR II.2 “The Council of Elrond”'],
     },
     {
-      id: 'great-west-road', name: 'The Great West Road', path: [[-420, -122], [-380, -110], [-330, -90], [-292, -79], [-240, -62], [-180, -46], [-120, -30], [-70, -15], [-30, -4], [-1, 0]], certainty: 'maps', labels: [{ t: 0.55, minPx: 2 }],
+      id: 'great-west-road', name: 'The Great West Road', path: [[-418, -122], [-398, -128], [-372, -122], [-345, -108], [-315, -94], [-292, -79.5], [-240, -62], [-180, -46], [-120, -30], [-70, -15], [-30, -4], [-1, 0]], certainty: 'maps', labels: [{ t: 0.55, minPx: 2 }],
       lore: ['The road from the Fords of Isen east through Rohan, past Edoras, and on through Anórien to Minas Tirith, along the northern feet of the White Mountains. The beacons of Gondor stood on the hills above it.'],
       sources: ['RK V.1 “Minas Tirith”', 'RK V.5 “The Ride of the Rohirrim”'],
     },
@@ -144,17 +128,10 @@ export default {
       names: [{ name: 'Rhovanion', lang: 'Sindarin', meaning: 'Wilderland' }],
       lore: ['Wilderland: the lands east of the Misty Mountains, with the vales of the Anduin, Mirkwood, and the wide plains beyond.'],
       sources: ['The Hobbit, map'] },
-    { id: 'rohan', name: 'Rohan', kind: 'region', poly: ROHAN, label: { at: [-230, -150], size: 'l', minPx: 0.4, maxPx: 4 }, certainty: 'maps',
-      names: [{ name: 'Rohan', lang: 'Sindarin (of Gondor)', meaning: 'Horse-country' }, { name: 'The Riddermark' }],
-      lore: ['The grassland realm of the Rohirrim, the Horse-lords, given to them by Gondor long ago. Its king in 3018 was Théoden, at Edoras.'],
-      sources: ['App. A, “The House of Eorl”'] },
     { id: 'mirkwood', name: 'Mirkwood', kind: 'region', poly: MIRKWOOD, label: { at: [-250, -600], size: 'l', minPx: 0.4, maxPx: 4 }, certainty: 'maps',
       names: [{ name: 'Taur-e-Ndaedelos', lang: 'Sindarin', meaning: 'Forest of the Great Fear' }, { name: 'Greenwood the Great', meaning: 'its name before the Shadow fell on it' }],
       lore: ['The great forest east of the Anduin. Legolas came to Rivendell from his father Thranduil’s halls in its north, bringing news that Gollum had escaped their guard.'],
       sources: ['FR II.2 “The Council of Elrond”'] },
-    { id: 'fangorn', name: 'Fangorn Forest', kind: 'region', poly: FANGORN, label: { at: [-385, -222], size: 'm', minPx: 0.8, maxPx: 8 }, certainty: 'maps',
-      lore: ['The ancient forest under the southern end of the Misty Mountains, east of Isengard. Celeborn warned the Company not to go near it.'],
-      sources: ['FR II.8 “Farewell to Lórien”'] },
     { id: 'dunland', name: 'Dunland', kind: 'region', poly: DUNLAND, label: { at: [-525, -240], size: 'm', minPx: 0.8, maxPx: 8 }, certainty: 'maps',
       lore: ['Hill-country west of the southern Misty Mountains, home of the Dunlendings.'],
       sources: ['FR II.2 “The Council of Elrond”'] },
@@ -172,26 +149,6 @@ export default {
 
   places: [
     {
-      id: 'orthanc', name: 'Orthanc', kind: 'tower', at: [-412, -150], rank: 2, priority: 1,
-      names: [{ name: 'Orthanc', lang: 'Sindarin / Rohirric', meaning: 'Mount Fang / Cunning Mind' }, { name: 'Isengard', meaning: 'the ring-wall and its valley' }, { name: 'Angrenost', lang: 'Sindarin', meaning: 'Iron Fortress' }],
-      model: { type: 'tower', height: 1.1, size: 0.45, color: '#14110f' },
-      history: [H('TA 2759', null, 'standing', { note: 'Held by Saruman, who by 3018 had turned traitor.' })],
-      certainty: 'maps',
-      lore: [
-        'The black tower in the ring of Isengard, at the southern end of the Misty Mountains. Gandalf came there in July 3018 for Saruman’s counsel, and found that Saruman wanted the Ring for himself. When Gandalf refused him, he was held prisoner on the pinnacle of the tower from 10 July.',
-        'In the early hours of 18 September Gwaihir the Windlord, the eagle, came to the pinnacle and carried him away.',
-      ],
-      sources: ['FR II.2 “The Council of Elrond”', 'App. B'],
-    },
-    {
-      id: 'edoras', name: 'Edoras', kind: 'city', at: [-292, -79], rank: 2,
-      names: [{ name: 'Edoras', lang: 'Rohirric (rendered as Old English)', meaning: 'The Courts' }, { name: 'Meduseld', meaning: 'the golden hall of its kings' }],
-      model: { type: 'castle', size: 0.35, color: '#7a6a4a', light: '#ffd27a' },
-      certainty: 'maps',
-      lore: ['The royal town of Rohan, on a green hill at the foot of the White Mountains. Escaped from Orthanc, Gandalf came there to beg a horse of King Théoden, who grudgingly told him to take any horse and be gone. He chose Shadowfax, and rode north on 23 September 3018.'],
-      sources: ['FR II.2 “The Council of Elrond”', 'App. B'],
-    },
-    {
       id: 'tharbad', name: 'Tharbad', kind: 'ruin', at: [-720, -410], rank: 3,
       names: [{ name: 'Tharbad', lang: 'Sindarin', meaning: 'Crossway' }],
       model: { type: 'ruins', size: 0.5 },
@@ -205,12 +162,6 @@ export default {
       certainty: 'maps',
       lore: ['A ford of the Brandywine at the southern edge of the Shire, guarded by the Rangers. On 22 September 3018 the Black Riders reached it and drove off the Rangers watching it; four of them rode on into the Shire. Gandalf came there on 28 September, close behind.'],
       sources: ['App. B'],
-    },
-    {
-      id: 'fords-of-isen', name: 'Fords of Isen', kind: 'water', at: [-418, -122], rank: 4,
-      certainty: 'maps',
-      lore: ['Where the road from Rohan into Eriador crossed the Isen, in the Gap of Rohan.'],
-      sources: ['TT III.8 “The Road to Isengard”'],
     },
   ],
 

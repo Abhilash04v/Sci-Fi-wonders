@@ -205,6 +205,26 @@ export default {
       ],
       sources: ['FR II.10 “The Breaking of the Fellowship”'],
     },
+    {
+      id: 'boromirs-fall', name: 'The death of Boromir', kind: 'battle', at: [-66.4, -240.6], rank: 3,
+      certainty: 'conjecture',
+      facts: [['Date', '26 February 3019'], ['Told in', 'the first chapter of The Two Towers']],
+      lore: [
+        'From the top of Amon Hen Aragorn heard a great horn blowing in the woods below: Boromir’s. Running down, he found him sitting with his back to a tree, pierced with many black-feathered arrows, his sword broken and his horn cloven, with slain Orcs heaped about him. Merry and Pippin had been with him. The Orcs had bound them and carried them off.',
+        'Boromir told Aragorn that he had tried to take the Ring from Frodo, and was sorry. He begged him to go to Minas Tirith and save his people, and died. The Two Towers begins here. Where in the woods it happened is not told.',
+      ],
+      sources: ['TT III.1 “The Departure of Boromir”'],
+      related: ['funeral-boat', 'parth-galen'],
+    },
+    {
+      id: 'funeral-boat', name: 'Boromir’s funeral boat', kind: 'detail', at: [-61.9, -231.6], rank: 5,
+      certainty: 'text',
+      lore: [
+        'They laid Boromir in one of the grey Elven boats, his cloven horn and the hilt and shards of his sword beside him and the swords of his enemies at his feet, and let the river take it past Tol Brandir and over Rauros. Aragorn and Legolas sang a lament of the three winds for him.',
+        'Three nights later his brother Faramir, by the Anduin far to the south, saw the grey boat glide past him in the dark with Boromir lying in it. The two halves of the horn were afterwards found in the river.',
+      ],
+      sources: ['TT III.1 “The Departure of Boromir”', 'TT IV.5 “The Window on the West”'],
+    },
   ],
 
   journeys: [

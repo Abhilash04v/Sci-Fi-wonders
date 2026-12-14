@@ -589,6 +589,25 @@ export const MODELS = {
     return { object: g, setStatus(st) { g.visible = st !== 'absent'; }, setStyle(k) { styleMaterials(g, k); } };
   },
 
+  /** A dark wood of broad, close trees: Huorns, or the old trees about an Ent-haunted hill. */
+  grove(ctx, o) {
+    const s = o.size ?? 1, n = o.trees ?? 7;
+    const g = new THREE.Group();
+    const bark = stone(o.bark ?? '#3a2e24'), leaf = stone(o.leaf ?? '#2f4426', { ink: '#2a3a20' });
+    let seed = o.seed ?? 11;
+    const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < n; i++) {
+      const a = r() * Math.PI * 2, d = (i === 0 ? 0 : 0.2 + r() * 0.6) * s;
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      const y = ctx.terrain.yAt(ctx.at[0] + x, ctx.at[1] + z) - ctx.baseY;
+      const h = (0.22 + r() * 0.14) * s;
+      g.add(prism(0.03 * s, 0.018 * s, h, 5, bark, x, y, z));
+      const c = new THREE.Mesh(new THREE.IcosahedronGeometry((0.1 + r() * 0.05) * s, 0), leaf);
+      c.position.set(x, y + h * 0.95, z); c.scale.y = 0.8; g.add(c);
+    }
+    return { object: g, setStatus(st) { g.visible = st !== 'absent'; }, setStyle(k) { styleMaterials(g, k); } };
+  },
+
   /** A stone bridge of `arches` spans, laid across a river running along z (turn it with `turn`). */
   bridge(ctx, o) {
     const s = o.size ?? 1, n = o.arches ?? 3;

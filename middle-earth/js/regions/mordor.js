@@ -732,10 +732,18 @@ export default {
 
   journeys: [
     {
-      id: 'frodo-sam', name: 'Frodo and Sam: the last journey', who: 'Frodo & Sam', color: '#ffd27a', rank: 1,
-      lore: ['From the Black Gate, where they found no way in, south through Ithilien, up the Stairs and through Shelob’s Lair, out of the Tower of Cirith Ungol, north along the Morgai and across Gorgoroth to the Fire. Dates are from the Tale of Years; the course between named places is the mapmaker’s reading of the text.'],
+      id: 'frodo-sam', name: 'Frodo and Sam: from the Emyn Muil to the Fire', who: 'Frodo & Sam', color: '#ffd27a', rank: 1,
+      lore: ['From the eastern shore of Nen Hithoel through the Emyn Muil, where they caught Gollum, and across the Dead Marshes to the Black Gate, where they found no way in; then south through Ithilien, up the Stairs and through Shelob’s Lair, out of the Tower of Cirith Ungol, north along the Morgai and across Gorgoroth to the Fire. Dates are from the Tale of Years; the course between named places is the mapmaker’s reading of the text.'],
       sources: ['TT Book IV', 'RK Book VI.1–4', 'App. B'],
       stops: [
+        { place: 'frodo-and-sam-go-on', date: 'TA 3019-02-26', title: 'Over the lake', text: 'Frodo and Sam land under Amon Lhaw and climb into the hills.' },
+        { place: 'lost-in-the-hills', date: 'TA 3019-02-27', via: [[-55, -242], [-42, -246]], title: 'Lost in the Emyn Muil', text: 'Three days of ridges and dead ends, and the feeling of being followed.' },
+        { place: 'sams-rope', date: 'TA 3019-02-29', via: [[-8, -238], [4, -226], [8, -218]], title: 'Down the cliff', text: 'In a storm, on Sam’s Elven rope. The knot comes loose by itself.' },
+        { place: 'gollum-caught', date: 'TA 3019-02-29', title: 'Sméagol', text: 'Gollum creeps down the cliff after them and is caught. He swears on the Precious to serve.' },
+        { place: 'gollum-gully', date: 'TA 3019-03-01', via: [[7, -205], [3, -198]], title: 'Out of the hills', text: 'Gollum leads them down a cleft to the edge of the marshes.' },
+        { place: 'dead-faces', date: 'TA 3019-03-01', via: [[-4, -180], [-6, -170]], title: 'The Dead Marshes', text: 'Hidden paths, marsh-candles, and dead faces in the pools.' },
+        { place: 'winged-shadow', date: 'TA 3019-03-02', via: [[4, -158]], title: 'A shadow on wings', text: 'A Nazgûl passes over them in the night.' },
+        { place: 'slag-mounds', date: 'TA 3019-03-04', via: [[20, -142], [30, -130]], title: 'The Desolation', text: 'Slag-heaps and poisoned pits before the Gate.' },
         { place: 'morannon', at: [44.6, -112.2], date: 'TA 3019-03-05', title: 'Before the Black Gate', text: 'Hidden in a hollow by the Morannon they watch an army of Easterlings go in. Gollum begs Frodo to let him lead them another way, in the south.' },
         { place: 'oliphaunt', date: 'TA 3019-03-07', via: [[46, -102], [43, -90], [40, -76], [36, -64]], title: 'Ithilien', text: 'Through the fragrant woods of Ithilien. Sam stews rabbits, sees a mûmak in the battle with the Southrons, and Faramir’s men take them.' },
         { place: 'henneth-annun', date: 'TA 3019-03-07', via: [[29, -57]], title: 'Henneth Annûn', text: 'Faramir’s hidden refuge behind a waterfall. That night Gollum fishes in the Forbidden Pool, and Frodo saves his life.' },
