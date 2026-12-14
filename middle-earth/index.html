@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>An Atlas of Middle-earth: the Fellowship’s road and the Land of Shadow</title>
+<meta name="description" content="An interactive 3D map of Middle-earth from The Lord of the Rings: every place the Fellowship went in the first book, from Bag End to Parth Galen, and Mordor, with the small details of the lore, a timeline across the Ages and the journeys played out on the land.">
+<meta name="theme-color" content="#16100c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap">
+<link rel="stylesheet" href="css/atlas.css">
+<script type="importmap">
+{ "imports": { "three": "../vendor/three/three.module.min.js", "three/addons/": "../vendor/three/addons/" } }
+</script>
+</head>
+<body>
+<div id="app" class="loading">
+  <!-- the map: a WebGL canvas with the names laid over it as HTML -->
+  <div id="map">
+    <canvas id="view" tabindex="0" aria-label="Map of Middle-earth. Drag to move, scroll to zoom, right-drag to turn and tilt. Arrow keys move, + and - zoom, Q and E turn, R and F tilt."></canvas>
+    <div id="labels" aria-label="Places on the map"></div>
+    <div id="vignette" aria-hidden="true"></div>
+  </div>
+
+  <!-- top left: title and search -->
+  <header id="masthead">
+    <a class="back" href="../" title="Back to Wonders Unseen">&#8249; Wonders Unseen</a>
+    <h1 class="title"><span class="ttl-main">Middle-earth</span> <span class="ttl-sub">from Bag End to the Land of Shadow</span></h1>
+    <div class="search" role="search">
+      <input id="search" type="search" placeholder="Find a place, a name, a deed…" autocomplete="off" spellcheck="false" aria-label="Search the map" aria-controls="results" aria-expanded="false">
+      <kbd aria-hidden="true">/</kbd>
+      <ul id="results" role="listbox" hidden></ul>
+    </div>
+  </header>
+
+  <!-- left: the index (places, journeys, layers) -->
+  <aside id="index" class="panel" aria-label="Index">
+    <nav class="tabs" role="tablist">
+      <button role="tab" id="tab-places" aria-controls="pane-places" aria-selected="true">Places</button>
+      <button role="tab" id="tab-journeys" aria-controls="pane-journeys" aria-selected="false">Journeys</button>
+      <button role="tab" id="tab-layers" aria-controls="pane-layers" aria-selected="false">Layers</button>
+      <button class="close" id="index-close" type="button" aria-label="Close the index">&times;</button>
+    </nav>
+    <div class="pane" id="pane-places" role="tabpanel" aria-labelledby="tab-places"></div>
+    <div class="pane" id="pane-journeys" role="tabpanel" aria-labelledby="tab-journeys" hidden></div>
+    <div class="pane" id="pane-layers" role="tabpanel" aria-labelledby="tab-layers" hidden></div>
+  </aside>
+  <button id="index-open" class="chip" type="button" aria-controls="index">&#9776; Index</button>
+
+  <!-- right: what is selected -->
+  <aside id="details" class="panel" aria-live="polite" aria-label="Details" hidden>
+    <button class="close" id="details-close" type="button" aria-label="Close">&times;</button>
+    <div id="details-body"></div>
+  </aside>
+
+  <!-- map tools -->
+  <div id="tools" role="toolbar" aria-label="Map tools">
+    <button id="compass" type="button" title="Point north (and look straight down if already north)" aria-label="Compass: point north">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><g id="needle"><path d="M20 4l5 16h-10z" fill="#e0782a"/><path d="M20 36l-5-16h10z" fill="currentColor" opacity=".55"/><text x="20" y="3.6" text-anchor="middle" font-size="6">N</text></g></svg>
+    </button>
+    <button id="zoom-in" type="button" title="Zoom in (+)" aria-label="Zoom in">+</button>
+    <button id="zoom-out" type="button" title="Zoom out (−)" aria-label="Zoom out">&minus;</button>
+    <button id="tilt" type="button" title="Flat map or landscape" aria-pressed="false">3D</button>
+    <button id="style" type="button" title="Relief or parchment" aria-pressed="false" aria-label="Parchment style">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h10a2 2 0 0 1 2 2v1h-3v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1h3V5a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7h4M8 10h4M8 13h3" stroke="currentColor" stroke-width="1.2"/></svg>
+    </button>
+    <button id="measure" type="button" title="Measure a distance" aria-pressed="false" aria-label="Measure">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 14 14 2l4 4L6 18Z M5 11l2 2M8 8l2 2M11 5l2 2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+    </button>
+    <button id="home" type="button" title="Show the whole map" aria-label="Show the whole map">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9 10 3l7 6M5 8v9h10V8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+    </button>
+    <button id="about-open" type="button" title="About this map" aria-label="About this map">?</button>
+  </div>
+
+  <!-- bottom left: scale and the spot under the pointer -->
+  <div id="scale" aria-hidden="true"><div class="bar"><i></i><i></i></div><span class="mi"></span><span class="lg"></span></div>
+  <div id="cursor" aria-hidden="true"></div>
+
+  <!-- measuring -->
+  <div id="measurebox" class="toast" hidden>
+    <span id="measure-text">Click points on the map to measure.</span>
+    <button type="button" id="measure-clear">Clear</button>
+    <button type="button" id="measure-done">Done</button>
+  </div>
+
+  <!-- bottom: the timeline, or the journey being played -->
+  <section id="timeline" aria-label="Timeline">
+    <button class="step" id="t-prev" type="button" aria-label="Earlier moment">&#8249;</button>
+    <div class="t-main">
+      <div class="t-head"><span id="t-date"></span><span id="t-title"></span></div>
+      <p id="t-text"></p>
+      <div id="t-track" role="listbox" aria-label="Moments in the history of Middle-earth"></div>
+    </div>
+    <button class="step" id="t-next" type="button" aria-label="Later moment">&#8250;</button>
+  </section>
+
+  <section id="player" aria-label="Journey" hidden>
+    <button id="p-play" type="button" aria-label="Pause">&#10074;&#10074;</button>
+    <div class="p-main">
+      <div class="p-head"><span id="p-name"></span><span id="p-date"></span></div>
+      <div class="p-stop"><strong id="p-stop-title"></strong> <span id="p-stop-text"></span></div>
+      <div class="p-track"><input id="p-seek" type="range" min="0" max="1000" value="0" aria-label="Position along the journey"><div id="p-ticks" aria-hidden="true"></div></div>
+    </div>
+    <div class="p-side">
+      <button id="p-prev" type="button" aria-label="Previous stop">&#8676;</button>
+      <button id="p-next" type="button" aria-label="Next stop">&#8677;</button>
+      <button id="p-speed" type="button" title="Playback speed">1&times;</button>
+      <button id="p-close" type="button" aria-label="Stop the journey">&times;</button>
+    </div>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <dialog id="about">
+    <form method="dialog"><button class="close" aria-label="Close">&times;</button></form>
+    <h2>About this map</h2>
+    <p>An atlas of the road the Fellowship took in the first book, from Bag End to the Falls of Rauros, and of Mordor and the lands on its doorstep, drawn in the browser from plain data. The places the story visits are drawn in detail; the wide lands between them are only sketched, and left hazy on purpose. Every pin, road and ridge comes with what the books say about it, retold in this map's own words, and where it is from.</p>
+    <h3>How to use it</h3>
+    <ul>
+      <li><b>Move</b>: drag. <b>Zoom</b>: scroll or pinch. <b>Turn and tilt</b>: right-drag, shift-drag or two fingers. Keys: arrows, <kbd>+</kbd> <kbd>−</kbd>, <kbd>Q</kbd> <kbd>E</kbd> to turn, <kbd>R</kbd> <kbd>F</kbd> to tilt, <kbd>/</kbd> to search, <kbd>[</kbd> <kbd>]</kbd> to step through time.</li>
+      <li><b>Pins</b> show more as you zoom in. Click one, or anywhere on the land, to read about it.</li>
+      <li><b>The timeline</b> moves the map through the Ages: towers rise and fall, Minas Ithil becomes Minas Morgul, the Mountain wakes and sleeps, the Darkness comes and is blown away.</li>
+      <li><b>Journeys</b> play out on the land day by day: Frodo from Bag End to Rivendell, the Company from Rivendell to Parth Galen, Gandalf’s ride, Frodo and Sam from the Black Gate to the Mountain, and more.</li>
+    </ul>
+    <h3>How sure is it?</h3>
+    <p>Tolkien's maps and text agree on most of this, but not all, and much is not said at all. Each entry is marked:</p>
+    <ul class="cert-list"></ul>
+    <p>Distances are in miles, measured on this map; heights are this map's own, since the books give almost none. Mountains are drawn three times taller than life so they read as mountains.</p>
+    <h3>Sources</h3>
+    <p>FR, TT, RK: <i>The Fellowship of the Ring</i>, <i>The Two Towers</i>, <i>The Return of the King</i>, by book and chapter. App.: the Appendices to <i>The Return of the King</i>. Sil.: <i>The Silmarillion</i>. UT: <i>Unfinished Tales</i>.</p>
+    <p class="fine">A fan-made reference, not affiliated with or endorsed by the Tolkien Estate, Middle-earth Enterprises or HarperCollins. The words and the land here are this map's own; no text, art or film material is reproduced, apart from a few short phrases quoted from the books.</p>
+  </dialog>
+
+  <div id="loader" role="status" aria-live="polite">
+    <div class="ring" aria-hidden="true"></div>
+    <p id="loader-text">Unrolling the map</p>
+  </div>
+</div>
+<noscript><p class="nojs">This map needs JavaScript and WebGL.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

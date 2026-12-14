@@ -28,6 +28,18 @@ Marvels that science fiction described in print and never put on screen, built i
 
 A galaxy map ties them together, and every trip between wonders is a hyperspace jump. **Take the tour** on the map visits every wonder and performs its best moment by itself, on a loop, until you take over. **Just look** puts the interface away so you can simply watch.
 
+### An atlas of Middle-earth
+
+The first map of a second universe: [`middle-earth/`](middle-earth/) is an interactive 3D map from *The Lord of the Rings*. It covers every place the characters go in the first book, *The Fellowship of the Ring*, from Bag End to the Breaking of the Fellowship above Rauros, and Mordor with the lands on its doorstep. The places the story visits are drawn in detail; the wide lands between them are sketched in coarse and hazy on purpose. Everything on it is generated from plain data in code, like the rest of this repo.
+
+- **The small things from the story, not just the big ones.** 154 pins and 91 more named lands, ranges, rivers, roads and lakes. From the first book: Bag End, the Party Field and the Green Dragon; the fox's hillside, the lane where the first Black Rider sniffed, Gildor's camp, Farmer Maggot's farm, the Ferry and Crickhollow; the gate under the Hedge, the Bonfire Glade, Old Man Willow and Tom Bombadil's house; the barrow, the Prancing Pony and Bill Ferny's house; the Midgewater Marshes, Gandalf's mark on Weathertop and the dell below it, the elf-stone on the Last Bridge, the stone trolls and the Ford; the Hall of Fire and the Council of Elrond; the crebain over Hollin, Caradhras, the wolves, the Doors of Durin, Pippin's well, Balin's tomb, the Bridge, the Mirrormere and Durin's Stone; Haldir's flet, the rope bridge, Cerin Amroth, the Mirror of Galadriel and Galadriel's farewell; Gollum on his log, the arrows above Sarn Gebir, the portage-way, the Argonath, the Seat of Seeing and the shore where Frodo and Sam went on alone. In Mordor: the Two Watchers, the spot where Sam threw away his pans, the last water, the star over the Ephel Dúath, and more. Each entry has its names and their meanings, the story retold in the map's own words, where it is told (book and chapter), what happened there, and what is nearby.
+- **Placed from Tolkien's own figures.** Hobbiton is 900 miles west and 600 miles north of Minas Tirith, as Tolkien placed it; the rest follows the distances and days of travel in the story (forty-five leagues as the crow flies from Rivendell to Hollin, about a hundred miles of road from Bree to Weathertop, and so on).
+- **A timeline across the Ages.** Step from Sauron choosing Mordor (SA c. 1000), through the founding of Rivendell, the fall of Amon Sûl, Durin's Bane and Bilbo's party, to the freeing of the slaves of Nurn (TA 3019). Barad-dûr rises, falls and is rebuilt. Minas Ithil becomes Minas Morgul. The Mountain wakes and sleeps. The Darkness comes out of Mordor and the wind blows it away. Names change with the date.
+- **Journeys played out on the land, day by day:** Frodo from Bag End to Rivendell, the Company of the Ring from Rivendell to Parth Galen, Gandalf's road in 3018 (Orthanc, Edoras, Shadowfax and the ride north), Boromir's road north, Frodo and Sam from the Black Gate to the Crack of Doom, the Host of the West, the host of Minas Morgul, the Eagles, Shagrat's run with the tokens, the Last Alliance and Isildur's escape.
+- **Honest about guesses.** The books say where most things are, but not all. Every entry is marked *in the text*, *on Tolkien's maps*, or *mapmaker's conjecture*. Guessed roads are drawn dashed and can be hidden.
+- **Two styles:** a lit relief map with fire and drifting reek, or ink on parchment with contour lines. Tilt the flat map into a landscape at any time.
+- **Tools:** search (by any name, in any language, with or without accents: "amon sul", "imladris", "dwarrowdelf", "lugburz"), jump to any part of the map, measure a route in miles and leagues, click anywhere for height, district and nearest places, a 50-mile grid, layers, and shareable links (`middle-earth/#f=weathertop&t=TA+3018-10-06`).
+
 ## Run it
 
 There is no build step. Serve the folder with any static file server and open it:
@@ -37,7 +49,7 @@ python3 -m http.server 8000
 # then open http://localhost:8000
 ```
 
-It also works as-is on GitHub Pages. (Opening `index.html` straight from disk will not work, because browsers block JavaScript modules on `file://`.)
+Then open http://localhost:8000/middle-earth/ for the atlas of Middle-earth. It also works as-is on GitHub Pages. (Opening `index.html` straight from disk will not work, because browsers block JavaScript modules on `file://`.)
 
 ## Controls
 
@@ -74,18 +86,52 @@ Each scene file exports a `meta` object (name, blurb, accent colour) and a `crea
 
 To stay smooth on phones, the app keeps only the map and the few most recently visited wonders loaded, and lowers its drawing resolution if frames start to slow down.
 
-## Also here: The Two Towers map
+### The atlas of Middle-earth
 
-[`middle-earth/`](middle-earth/) is a separate, single-file page: a hand-drawn style map of Middle-earth with every place in *The Two Towers*, the routes of each company, and notes on the book and the 2002 film. Open `middle-earth/index.html`, or see [its README](middle-earth/README.md).
+```
+middle-earth/index.html       page shell: search, index, details, timeline, journey player, tools
+middle-earth/css/atlas.css    its styling (relief and parchment)
+middle-earth/js/main.js       wires the page to the map
+middle-earth/js/atlas/        the engine, which knows nothing about any particular place
+  atlas.js                    regions in, a living map out: layers, time, selection, journeys, measuring
+  world.js  reckoning.js      the shared frame (miles from Minas Tirith) and dates across the Ages
+  heightfield.js  terrain.js  land built from declarative operations (ridge, cone, carve, lake, paint...),
+                              drawn as a coarse, hazy world with patches of fine ground where the story goes
+  lines.js  labels.js         roads, rivers and routes draped on the land; names placed without overlaps
+  landmarks.js  sky.js        procedural towers, cities, hobbit-holes, an inn, elf-houses, mallorns,
+                              the Argonath, bridges, stones and the fire-mountain; cloud and reek
+  controls.js  journeys.js  search.js  geom.js  noise.js  icons.js
+middle-earth/js/regions/      the lore, as plain data, one file per region:
+  wide-world.js               the lands between, sketched (the Misty and White Mountains, Rohan...)
+  shire.js  the-road.js       Bag End to Bree; Bree to Rivendell
+  misty-mountains.js          Hollin, Caradhras, Moria, the Dimrill Dale, Lothlórien
+  great-river.js              the Anduin, Lórien to Rauros and the Breaking of the Fellowship
+  approaches.js  mordor.js    Ithilien and the Dagorlad; the Land of Shadow
+  index.js                    the list of regions, and the patches of fine ground
+```
+
+**Adding more of Middle-earth.** Every region shares one frame of reference (miles; x east, y south; the White Tower of Minas Tirith at 0,0), so a new region is laid down next to the others without moving anything already drawn. To add one, say Gondor or Rohan:
+
+1. Copy `js/regions/the-road.js` to a new file. Fill in its `bounds`, then `terrain` (ground operations), `ranges`, `rivers`, `lakes`, `roads`, `areas`, `places`, `journeys`, `moments` and `pointers`. The comment at the top of `mordor.js` explains each list.
+2. List it in `js/regions/index.js`. A journey or moment may name places in any region.
+3. Give it a patch of fine ground in `PATCHES` in the same file (its bounds and how many miles between samples). Without one it is drawn coarse and hazy, like the sketched lands.
+4. Mark a region `sketch: true` if it only fills in the land between: its places are drawn faintly and can be hidden with the "wider world" layer.
+
+New kinds of pin need a glyph in `icons.js`. New kinds of 3D landmark go in `MODELS` in `landmarks.js`. New ground types are a channel in `heightfield.js` and a colour in `terrain.js`.
+
+**The Two Towers poster map.** [`middle-earth/two-towers.html`](middle-earth/two-towers.html) is a separate, single-file 2D map in ink and watercolour: every place of *The Two Towers* with the routes of each company, made to read at a glance and to print. `node middle-earth/render.js` renders it to images; see [its README](middle-earth/README.md).
 
 ## Ideas for later phases
 
 - More legends from new angles: walking among the trees of Endor's forest moon, the lava rivers of Mustafar, the ocean storms of Kamino.
 - More unseen wonders: the floating herd cities of Ithor, the Room of a Thousand Fountains, the glitter-webs of Kessel's spice mines.
 - Wonders from other universes. The framework does not care which galaxy a scene comes from.
+- More of Middle-earth on the same atlas: the second and third books in the same detail (Rohan, Fangorn, Isengard, Helm's Deep, Minas Tirith, Cirith Ungol), then *The Hobbit*'s road east.
 
 ## Credits
 
 A fan-made tribute. Not affiliated with, endorsed by or sponsored by Lucasfilm or Disney. Star Wars and all related names are trademarks of their owners. The unseen wonders are original interpretations of places and things described in *Rogue Planet* (2000), the *Corellian Trilogy* (1995), *Lando Calrissian and the Starcave of ThonBoka* (1983), the *Jedi Academy Trilogy* (1994), *The Illustrated Star Wars Universe* (1995) and *Dark Force Rising* (1992). The legends are original procedural interpretations of places and moments from the films; no film assets are used.
 
-Built with [three.js](https://threejs.org) (MIT). Simplex noise by Ian McEwan and Ashima Arts (MIT). Type: Fraunces and Michroma (SIL Open Font License), loaded from Google Fonts.
+The atlas of Middle-earth is a fan-made reference, not affiliated with, endorsed by or sponsored by the Tolkien Estate, Middle-earth Enterprises or HarperCollins. *The Lord of the Rings* and the names in it belong to their owners. The lore is retold in the atlas's own words, quoting no more than a few words of the books. The land, towers and fires are original procedural work; no maps, art or film material are used. Distances and heights are the atlas's own reading of the books and Tolkien's maps, and are marked as such.
+
+Built with [three.js](https://threejs.org) (MIT). Simplex noise by Ian McEwan and Ashima Arts (MIT). Type: Fraunces and Michroma, and for the atlas IM Fell English (all SIL Open Font License), loaded from Google Fonts.

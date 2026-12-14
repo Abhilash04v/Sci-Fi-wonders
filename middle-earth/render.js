@@ -6,7 +6,7 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const out = path.resolve(process.argv[2] || path.join(__dirname, 'renders'));
-const page = 'file://' + path.join(__dirname, 'index.html');
+const page = 'file://' + path.join(__dirname, 'two-towers.html');
 const shots = [
   { file: 'two-towers-lands.png', mode: 'tt', width: 1600, height: 1100 },
   { file: 'all-middle-earth.png', mode: 'full', width: 1600, height: 1366 },

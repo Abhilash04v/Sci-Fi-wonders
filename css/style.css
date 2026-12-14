@@ -148,6 +148,12 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .cta:hover { transform: translateY(-1px); box-shadow: 0 0 36px -4px var(--accent); }
 .cta:active { transform: scale(0.97); }
 .cta-note { font-style: italic; font-size: 14px; color: var(--paper-dim); }
+.xlink {
+  pointer-events: auto; align-self: flex-start; font-size: 15px; font-style: italic; color: var(--paper); text-decoration: none;
+  border-bottom: 1px solid var(--line); padding-bottom: 2px; transition: color 0.2s, border-color 0.2s;
+}
+.xlink:hover { color: var(--accent); border-color: var(--accent); }
+.xlink i { font-style: normal; }
 #app.touring .hint { color: var(--accent); }
 
 /* the story card folds down to its name on small screens */

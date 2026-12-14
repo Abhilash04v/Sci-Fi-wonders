@@ -1,4 +1,4 @@
-# The Two Towers map
+# The Two Towers poster map
 
 A hand-drawn style map of Middle-earth with every place visited or told of in *The Two Towers*, the second volume of *The Lord of the Rings*, from Amon Hen to the tower of Cirith Ungol, plus the places the 2002 film adds: 35 in all.
 
@@ -15,7 +15,7 @@ A hand-drawn style map of Middle-earth with every place visited or told of in *T
 
 ## Run it
 
-It is a single HTML file with no build step. Open `index.html` in a browser, or serve the repository and visit `/middle-earth/`.
+It is a single HTML file with no build step. Open `two-towers.html` in a browser, or serve the repository and visit `/middle-earth/two-towers.html`. (`/middle-earth/` itself is the 3D atlas.)
 
 ## How it is drawn
 
@@ -33,7 +33,7 @@ Everything is generated in code when the page loads. There are no image files:
 node middle-earth/render.js              # writes PNGs into middle-earth/renders/
 ```
 
-It uses Playwright and needs the network for the Google Fonts (IM Fell English and EB Garamond). `index.html?poster=tt` and `index.html?poster=full` show the map without the side panel, with a title block and key.
+It uses Playwright and needs the network for the Google Fonts (IM Fell English and EB Garamond). `two-towers.html?poster=tt` and `two-towers.html?poster=full` show the map without the side panel, with a title block and key.
 
 ## Notes
 
