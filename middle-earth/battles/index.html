@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The battles of The Two Towers</title>
+<meta name="claude:search" content="Two playable battles from The Two Towers. Hold Helm's Deep through the night of the siege: loose volleys, throw down ladders, sally against the ram, guard the culvert and sound the Horn of Helm at dawn. Then lead the Ents against Isengard: break the walls and forges, flood the ring by damming the river, and resist the Voice of Saruman. A fantasy siege and strategy game drawn in the browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400&family=IM+Fell+English:ital@0;1&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0b0907;--panel:rgba(18,14,11,.86);--line:rgba(239,229,207,.16);--ink:#efe5cf;--mute:#b9a98d;--gold:#e8b96a;--red:#e05a48;--green:#7fb069;--blue:#7fb3d9}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Fraunces,Georgia,serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#stage{position:fixed;inset:0;touch-action:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+/* HUD */
+#hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#hud[hidden]{display:none}
+#top{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;justify-content:space-between}
+.chipset{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+.chip{pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 12px;min-height:44px;display:flex;flex-direction:column;justify-content:center;backdrop-filter:blur(3px)}
+.chip .k{font-size:12px;letter-spacing:.06em;color:var(--mute)}
+.chip .v{font-size:17px;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip.title .v{font:italic 20px/1.1 "IM Fell English",Georgia,serif}
+.bar{height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:4px;width:110px}
+.bar i{display:block;height:100%;width:50%;background:var(--gold);transition:width .3s}
+.bar.morale i{background:var(--green)}.bar.danger i{background:var(--red)}
+.tally{display:flex;gap:10px;align-items:baseline}
+.tally b{font-size:22px;font-weight:600}
+.iconbtn{pointer-events:auto;width:44px;height:44px;border-radius:12px;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;font-size:18px}
+#prompts{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 66px);display:flex;flex-direction:column;align-items:flex-start;gap:8px;max-width:min(360px,60vw)}
+.prompt{pointer-events:auto;text-align:left;min-height:52px;padding:10px 20px;border-radius:14px;border:1px solid rgba(232,185,106,.7);background:linear-gradient(#3a2a14,#22180c);font-size:19px;box-shadow:0 0 0 0 rgba(232,185,106,.6);animation:pulse 1.4s infinite}
+.prompt small{display:block;font-size:13px;color:var(--mute)}
+.prompt.red{border-color:rgba(224,90,72,.8);background:linear-gradient(#4a1d16,#26100c)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(232,185,106,.55)}70%{box-shadow:0 0 0 14px rgba(232,185,106,0)}100%{box-shadow:0 0 0 0 rgba(232,185,106,0)}}
+#bottom{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.hero{pointer-events:auto;position:relative;display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:5px 6px 5px 8px;min-width:0;max-width:300px}
+.hero .pick{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:center;text-align:left;background:none;border:0;padding:0;min-height:44px;border-radius:10px}
+.hero .face{grid-row:1/3;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:18px;font-weight:600;color:#160f08;background:var(--c,#e8b96a)}
+.hero .nm{font-size:16px;line-height:1.1}
+.hero .at{font-size:13px;color:var(--mute);line-height:1.2}
+.hero.sel{border-color:var(--gold);box-shadow:0 0 0 2px rgba(232,185,106,.35)}
+.hero.down{opacity:.45}
+.hero .ab{margin-left:auto;padding:0 10px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-size:14px;position:relative;overflow:hidden}
+.hero .ab i{position:absolute;left:0;top:0;bottom:0;background:rgba(232,185,106,.22);width:0}
+.hero .ab span{position:relative}
+.hero .ab:disabled{opacity:.5;cursor:default}
+
+#toasts{position:absolute;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 70px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;width:min(92vw,620px)}
+.toast{background:rgba(12,9,7,.88);border:1px solid var(--line);border-radius:12px;padding:8px 16px;font:italic 19px/1.3 "IM Fell English",Georgia,serif;text-align:center;animation:tin .3s ease-out}
+.toast.gold{border-color:rgba(232,185,106,.7);color:#ffe3ad}.toast.red{border-color:rgba(224,90,72,.75);color:#ffc1b6}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1}}
+
+/* story cards */
+#card{position:absolute;inset:0;display:grid;place-items:center;background:rgba(5,4,3,.55);padding:16px;z-index:5}
+#card[hidden]{display:none}
+#card .inner{width:min(640px,100%);max-height:100%;overflow:auto;background:linear-gradient(#1d1610,#120d09);border:1px solid rgba(232,185,106,.35);border-radius:18px;padding:26px 28px 22px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#card .kicker{margin:0 0 4px;color:var(--gold);font-size:14px;letter-spacing:.05em}
+#card h2{margin:0 0 12px;font:400 38px/1.05 "IM Fell English",Georgia,serif}
+#card .text{font-size:17px;line-height:1.55;color:#e8dcc2}
+#card .text p{margin:0 0 10px}
+#card .text ul,#card .text ol{margin:6px 0 10px;padding-left:20px}
+#card .text li{margin:3px 0}
+#card .text .mute{color:var(--mute);font-size:15px}
+#card .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}
+#card .stat{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+#card .stat b{display:block;font-size:24px;line-height:1.1}
+#card .stat span{font-size:13px;color:var(--mute)}
+#card .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+#card .btns button{min-height:46px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-size:16px}
+#card .btns button.primary{background:var(--gold);color:#1b1208;border-color:var(--gold);font-weight:600}
+
+/* menu */
+#menu{position:fixed;inset:0;overflow:auto;background:radial-gradient(ellipse at 50% 0%,#2a2016 0%,#0b0907 65%);padding:max(24px,env(safe-area-inset-top)) 16px 40px;z-index:6;-webkit-user-select:text;user-select:text}
+#menu[hidden]{display:none}
+#menu .wrap{max-width:1100px;margin:0 auto}
+#menu a.back{color:var(--mute);text-decoration:none;font-size:15px}
+#menu h1{font:400 clamp(34px,6vw,54px)/1.05 "IM Fell English",Georgia,serif;margin:14px 0 8px}
+#menu .lede{color:var(--mute);max-width:720px;margin:0 0 22px;font-size:17px}
+.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px}
+.game{display:flex;flex-direction:column;text-align:left;background:#15100c;border:1px solid var(--line);border-radius:18px;overflow:hidden;padding:0}
+.game:hover{border-color:rgba(232,185,106,.55)}
+.game canvas{width:100%;aspect-ratio:16/9;display:block;background:#050403}
+.game .body{padding:14px 18px 18px}
+.game h2{margin:0;font:400 30px/1.1 "IM Fell English",Georgia,serif}
+.game .when{color:var(--gold);font-size:14px;margin:4px 0 8px}
+.game p{margin:0 0 6px;color:#ddd1b6}
+.game .go{margin-top:10px;display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:12px;background:var(--gold);color:#1b1208;font-weight:600;align-self:flex-start}
+.diff{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:22px 0 0;color:var(--mute)}
+.diff button{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.05)}
+.diff button[aria-pressed=true]{background:var(--ink);color:#160f08}
+.note{color:var(--mute);font-size:14px;margin-top:26px;max-width:760px}
+#rotate{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 12px;font-size:14px;color:var(--mute);pointer-events:none;display:none}
+@media (orientation:portrait) and (max-width:700px){#rotate{display:block}}
+@media (max-width:760px){
+  .chip{padding:4px 9px;min-height:40px}.chip .v{font-size:15px}.chip.title .v{font-size:16px}.bar{width:72px}
+  .hero{max-width:none;flex:1 1 150px;padding:4px 5px}.hero .face{width:30px;height:30px;font-size:15px}.hero .nm{font-size:14px}.hero .at{font-size:12px}.hero .ab{font-size:13px;padding:0 6px}
+  .prompt{font-size:16px;padding:8px 16px}
+  #card h2{font-size:30px}#card .inner{padding:20px}
+}
+/* the codex */
+#codex{position:fixed;inset:0;z-index:8;background:rgba(5,4,3,.72);display:grid;place-items:center;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));-webkit-user-select:text;user-select:text}
+#codex[hidden]{display:none}
+#codex .cx{width:min(1120px,100%);height:min(820px,100%);display:grid;grid-template-rows:auto minmax(0,1fr);background:linear-gradient(#1d1610,#120d09);border:1px solid rgba(232,185,106,.35);border-radius:18px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#codex header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 16px 10px;border-bottom:1px solid var(--line)}
+#codex header h2{margin:0;font:400 32px/1.1 "IM Fell English",Georgia,serif;margin-right:auto}
+#codex .tabs{display:flex;flex-wrap:wrap;gap:6px}
+#codex .tabs button{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.05);font-size:15px}
+#codex .tabs button[aria-pressed=true]{background:var(--ink);color:#160f08}
+#codex .close{min-height:40px;min-width:44px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-size:18px}
+#codex .count{flex:1 0 100%;margin:0;font-size:13px;color:var(--mute)}
+#codex .cx-body{display:grid;grid-template-columns:290px minmax(0,1fr);min-height:0}
+#codex nav{overflow:auto;border-right:1px solid var(--line);padding:4px 0 18px}
+#codex nav h3{margin:14px 16px 4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);font-weight:600}
+#codex nav button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:none;border:0;padding:6px 16px;font-size:15px;line-height:1.3;color:#ddd1b6;min-height:36px}
+#codex nav button:hover{background:rgba(255,255,255,.04)}
+#codex nav button[aria-current=true]{background:rgba(232,185,106,.15);color:#fff}
+#codex .dot{width:8px;height:8px;border-radius:50%;border:1px solid var(--mute);flex:none}
+#codex .dot.f{background:var(--gold);border-color:var(--gold)}
+#codex .pane{display:flex;flex-direction:column;min-height:0}
+#codex .pick{display:none;gap:8px;align-items:center;padding:10px 16px 0;color:var(--mute);font-size:14px}
+#codex .pick select{flex:1;min-height:42px;border-radius:10px;background:#1a140f;color:var(--ink);border:1px solid var(--line);font:inherit;padding:0 10px}
+#codex article{overflow:auto;padding:20px 28px 32px;font-size:17px;line-height:1.6;color:#e8dcc2;outline:none;flex:1}
+#codex article .cat{margin:0 0 2px;font-size:13px;letter-spacing:.06em;color:var(--mute)}
+#codex article h1{font:400 40px/1.08 "IM Fell English",Georgia,serif;margin:0 0 4px;color:var(--ink)}
+#codex article .sub{color:var(--gold);font-size:16px;margin:0 0 16px}
+#codex article p{margin:0 0 12px;max-width:70ch}
+#codex article blockquote{margin:0 0 14px;padding:4px 0 4px 16px;border-left:2px solid rgba(232,185,106,.55);font:italic 19px/1.5 "IM Fell English",Georgia,serif;color:#f3e8cf;max-width:66ch}
+#codex table.facts{border-collapse:collapse;margin:4px 0 16px;font-size:15px;line-height:1.45;width:100%;max-width:74ch}
+#codex table.facts th{text-align:left;color:var(--mute);font-weight:400;padding:7px 14px 7px 0;vertical-align:top;width:30%;border-top:1px solid var(--line)}
+#codex table.facts td{padding:7px 0;vertical-align:top;border-top:1px solid var(--line)}
+#codex .see{font-size:15px;color:var(--mute)}
+#codex .lnk{background:none;border:0;padding:2px 0;color:var(--gold);text-decoration:underline;text-underline-offset:3px;font-size:15px;min-height:32px}
+#codex .src{font-size:14px;color:var(--mute);border-top:1px solid var(--line);padding-top:10px;margin-top:18px}
+@media (max-width:760px){
+  #codex .cx-body{grid-template-columns:minmax(0,1fr)}#codex nav{display:none}#codex .pick{display:flex}
+  #codex header h2{font-size:26px}#codex article{padding:14px 16px 24px;font-size:16px}#codex article h1{font-size:30px}
+  #codex table.facts th{width:38%}
+}
+#card table.versus{border-collapse:collapse;width:100%;font-size:14px;line-height:1.4;margin:6px 0 12px}
+#card table.versus th,#card table.versus td{text-align:left;vertical-align:top;padding:6px 10px 6px 0;border-top:1px solid var(--line)}
+#card table.versus thead th{color:var(--gold);font-weight:600;border-top:0}
+#card table.versus tbody th{color:var(--mute);font-weight:400}
+
+/* notes from the codex during play */
+#lore{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 76px);width:min(330px,40vw);text-align:left;background:rgba(14,18,22,.92);border:1px solid rgba(127,179,217,.55);border-radius:14px;padding:9px 14px 11px;pointer-events:auto;z-index:3}
+#lore[hidden]{display:none}
+#lore.in{animation:tin .35s ease-out}
+#lore .k{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--blue)}
+#lore b{display:block;font:400 20px/1.15 "IM Fell English",Georgia,serif;margin-top:2px}
+#lore .t{display:block;font-size:14px;line-height:1.4;color:#d9cfb9;margin-top:4px}
+@media (max-width:760px){#lore{width:min(250px,38vw);padding:7px 11px 8px}#lore .t{display:none}#lore b{font-size:17px}}
+.codex-btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid rgba(127,179,217,.6);background:rgba(127,179,217,.1);color:var(--ink)}
+/* landscape phones: a slim HUD, so the field stays visible */
+@media (max-height:500px){
+  #hud{padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+  .chipset{gap:5px}
+  .chip{padding:2px 8px;min-height:34px;border-radius:9px}.chip .k{font-size:10px;letter-spacing:.03em}.chip .v{font-size:13px}.chip.title .v{font-size:14px}.bar{width:56px;height:5px;margin-top:3px}
+  .iconbtn{width:36px;height:36px;border-radius:9px;font-size:15px}
+  #bottom{gap:5px;flex-wrap:nowrap}
+  .hero{flex:0 1 auto;max-width:none;padding:2px 4px 2px 5px;border-radius:10px;gap:4px}
+  .hero .pick{min-height:36px;gap:0 6px}
+  .hero .face{width:24px;height:24px;font-size:13px}
+  .hero .nm{font-size:12px;white-space:nowrap}
+  .hero .at{display:none}
+  .hero .ab{min-height:32px;font-size:11px;padding:0 6px;border-radius:8px}
+  #toasts{top:calc(max(6px,env(safe-area-inset-top)) + 44px);width:min(64vw,520px);gap:4px}
+  .toast{font-size:14px;line-height:1.25;padding:4px 10px;border-radius:9px}
+  #prompts{bottom:calc(max(6px,env(safe-area-inset-bottom)) + 48px);gap:5px}
+  .prompt{min-height:38px;font-size:14px;padding:5px 12px;border-radius:10px}.prompt small{font-size:11px}
+  #lore{width:min(200px,28vw);padding:5px 9px 6px;border-radius:10px}#lore .t{display:none}#lore b{font-size:15px}#lore .k{font-size:10px}
+  #card .inner{padding:14px 18px}#card h2{font-size:26px;margin-bottom:6px}#card .text{font-size:15px;line-height:1.45}#card .btns{margin-top:8px}#card .btns button{min-height:40px}
+}
+@media (prefers-reduced-motion:reduce){.prompt{animation:none}.toast{animation:none}#lore.in{animation:none}}
+</style>
+</head>
+<body>
+<main id="stage" aria-label="Battlefield">
+  <canvas id="cv"></canvas>
+  <div id="hud" hidden>
+    <div id="top"></div>
+    <div id="prompts"></div>
+    <div id="bottom"></div>
+  </div>
+  <div id="toasts" role="status" aria-live="polite"></div>
+  <div id="rotate">Turn your phone sideways for a wider field</div>
+  <button id="lore" type="button" hidden></button>
+  <div id="card" hidden role="dialog" aria-modal="true"><div class="inner"><p class="kicker"></p><h2></h2><div class="text"></div><div class="btns"></div></div></div>
+</main>
+<div id="codex" hidden role="dialog" aria-modal="true" aria-labelledby="cx-title"></div>
+
+<section id="menu" aria-label="Choose a battle">
+  <div class="wrap">
+    <a class="back" href="../">‹ Back to the atlas of Middle-earth</a>
+    <h1>The battles of The Two Towers</h1>
+    <p class="lede">Two nights in the first week of March 3019, played out as the book tells them. Hold the Hornburg until dawn, or lead the Ents against Isengard. Each takes about ten to fifteen minutes; you can pause at any time with P or Esc.</p>
+    <div class="games">
+      <button class="game" type="button" data-go="helms-deep">
+        <canvas width="640" height="360" data-preview="helms-deep" aria-hidden="true"></canvas>
+        <div class="body">
+          <h2>Helm’s Deep</h2>
+          <p class="when">The night of 3–4 March 3019 · five stages · about 12 minutes</p>
+          <p>Cover Gamling’s retreat from the Dike, throw down the ladders, sally with Aragorn and Éomer against the ram, guard the culvert from Saruman’s blasting fire, and keep the Hornburg until you can sound the Horn of Helm at dawn.</p>
+          <span class="go">Defend the Hornburg</span>
+        </div>
+      </button>
+      <button class="game" type="button" data-go="isengard">
+        <canvas width="640" height="360" data-preview="isengard" aria-hidden="true"></canvas>
+        <div class="body">
+          <h2>Isengard</h2>
+          <p class="when">2–5 March 3019 · three stages · about 12 minutes</p>
+          <p>Lead Treebeard and the Ents into Saruman’s ring: break the gate and the walls, smash the forges and keep clear of the fire. Then dam the Isen and drown his pits. Last, stand under Orthanc and resist the Voice of Saruman.</p>
+          <span class="go">March on Isengard</span>
+        </div>
+      </button>
+    </div>
+    <div class="diff" role="group" aria-label="Difficulty">Difficulty:
+      <button type="button" data-diff="squire" aria-pressed="false">Squire</button>
+      <button type="button" data-diff="rider" aria-pressed="true">Rider</button>
+      <button type="button" data-diff="marshal" aria-pressed="false">Marshal</button>
+      <span style="flex:1"></span>
+      <button type="button" class="codex-btn" data-codex>Open the codex: 41 entries on the people, places, words and history</button>
+    </div>
+    <p class="note">The story follows The Two Towers (Book III, chapters 7–10); the film’s changes are left out. Everything is drawn and voiced in the browser. A fan-made tribute, not affiliated with the Tolkien Estate, Middle-earth Enterprises or Warner Bros.</p>
+  </div>
+</section>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

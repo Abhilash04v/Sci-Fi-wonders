@@ -89,6 +89,8 @@ h2{font:400 27px/1.15 "IM Fell English",Georgia,serif;margin:26px 0 10px}
 #detail .chip{font-size:14px;line-height:1.2;padding:4px 9px;border-radius:20px;background:#e2d3b0;color:#3a2c1e}
 #detail .chip.fo{background:#e4daf0;color:#4b2f78}
 #detail p{margin:0 0 10px}
+#detail a.play{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;background:#3a2c1e;color:#f3e6c8;text-decoration:none;font-weight:600}
+#detail a.play:hover{background:#4b3a28}
 #detail h3{font:italic 400 18px "IM Fell English",Georgia,serif;margin:12px 0 2px;color:#5b4a36}
 #detail .who{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:15.5px;margin-top:10px;color:#4a3b2a}
 #detail .who span{display:inline-flex;align-items:center;gap:6px}
@@ -748,7 +750,8 @@ function renderDetail(){const el=$('#detail'),p=BY[S.sel];if(!p){el.hidden=true;
   const w=who(p.id).map(r=>`<span><i class="${r==='G'?'G':''}" style="--c:${RC[r]}"></i>${esc(RG[r].n)}</span>`).join('');
   let nav='';const R=S.focus&&RG[S.focus];if(R&&R.stops){const i=R.stops.findIndex(s=>s[0]===p.id&&(S.stop==null||true));const idx=S.stopIdx!=null&&R.stops[S.stopIdx]&&R.stops[S.stopIdx][0]===p.id?S.stopIdx:i;if(idx>=0){const pv=R.stops[idx-1],nx=R.stops[idx+1];nav=`<div class="nav"><button type="button" data-step="${idx-1}" ${pv?'':'disabled'}>‹ ${pv?esc(BY[pv[0]].n):'Start'}</button><button type="button" data-step="${idx+1}" ${nx?'':'disabled'}>${nx?esc(BY[nx[0]].n):'End'} ›</button></div>`}}
   const two=p.two?'<p><i>One of the two towers of the title, by the note at the end of The Fellowship of the Ring.</i></p>':'';
-  el.innerHTML=`<button type="button" class="x" aria-label="Close">×</button><h2>${esc(p.n)}</h2><p class="aka">${esc(p.aka)}</p><div class="meta">${chips}</div><h3>In the book</h3><p>${esc(p.t)}</p>${two}<h3>In the film</h3><p>${esc(p.f)}</p>${w?`<div class="who">${w}</div>`:''}${nav}`}
+  el.innerHTML=`<button type="button" class="x" aria-label="Close">×</button><h2>${esc(p.n)}</h2><p class="aka">${esc(p.aka)}</p><div class="meta">${chips}</div><h3>In the book</h3><p>${esc(p.t)}</p>${two}<h3>In the film</h3><p>${esc(p.f)}</p>${PLAY[p.id]?`<p><a class="play" href="battles/#${PLAY[p.id][0]}">⚔ Play ${esc(PLAY[p.id][1])} ›</a></p>`:''}${w?`<div class="who">${w}</div>`:''}${nav}`}
+const PLAY={helmsdeep:['helms-deep','the Battle of the Hornburg'],isengard:['isengard','the fall of Isengard']};
 function applyPins(){const R=S.focus&&RG[S.focus],set=R&&R.stops?new Set(R.stops.map(s=>s[0])):null;
   for(const P of PINS){const p=P.p;P.g.classList.toggle('on',p.id===S.sel);P.g.classList.toggle('dim',!pass(p)||(set?!set.has(p.id):false))}
   for(const R2 of ROUTES)R2.g.classList.toggle('on',!S.focus||S.focus===R2.id);if(S.focus)$('#app').dataset.focus=S.focus;else delete $('#app').dataset.focus;

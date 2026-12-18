@@ -308,6 +308,9 @@ function journeyHtml(f) {
   return head + `<div class="d-actions"><button class="btn primary" data-journey="${esc(f.id)}" data-stop="0" data-autoplay="1">&#9654; Play the journey</button></div>` + stops;
 }
 
+// places with a playable battle in battles/
+const PLAYABLE = { hornburg: ['helms-deep', 'the Battle of the Hornburg'], 'helms-deep': ['helms-deep', 'the Battle of the Hornburg'], isengard: ['isengard', 'the fall of Isengard'], orthanc: ['isengard', 'the fall of Isengard'] };
+
 function renderDetails(f, keepScroll = false) {
   lastStatusKey = `${f.id}|${f.now?.status}|${f.now?.name}|${f.now?.state?.note ?? ''}|${format(atlas.time)}`;
   const where = `${kindOf(f)} · ${REGION_NAME[f.region]}${f.outside ? ' (sketched)' : ''}`;
@@ -326,7 +329,8 @@ function renderDetails(f, keepScroll = false) {
   if (related.length) html += `<h3 class="d-sec">See also</h3><div class="chips">${related.map((r) => `<button data-select="${esc(r.id)}">${esc(nameNow(r))}</button>`).join('')}</div>`;
   if (f.type !== 'journey') html += `<h3 class="d-sec">Nearest</h3>${nearestHtml(f.at[0], f.at[1], f.id)}`;
   if (f.sources?.length) html += `<h3 class="d-sec">Where it is told</h3>${f.sources.map((s) => `<p class="d-src">${esc(s)}</p>`).join('')}`;
-  html += `<div class="d-actions"><button class="btn" data-fly="${esc(f.id)}">Fly here</button><button class="btn" data-copy>Copy link</button></div>`;
+  const game = PLAYABLE[f.id];
+  html += `<div class="d-actions">${game ? `<a class="btn primary" href="battles/#${game[0]}">&#9876; Play ${esc(game[1])}</a>` : ''}<button class="btn" data-fly="${esc(f.id)}">Fly here</button><button class="btn" data-copy>Copy link</button></div>`;
   showDetails(html, keepScroll);
 }
 

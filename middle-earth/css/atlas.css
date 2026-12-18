@@ -242,6 +242,7 @@ body.parchment .ttl-sub, body.parchment .back { color: #6b4a2a; }
   border-radius: 8px; padding: 5px 12px; cursor: pointer; font-size: 13.5px;
 }
 .btn:hover { border-color: var(--gold); }
+a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .btn.primary { background: var(--ember); border-color: var(--ember); color: #1a0e06; font-weight: 600; }
 .btn.primary:hover { background: #f08a3a; }
 

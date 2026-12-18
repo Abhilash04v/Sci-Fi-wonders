@@ -41,6 +41,10 @@ The first map of a second universe: [`middle-earth/`](middle-earth/) is an inter
 - **Two styles:** a lit relief map with fire and drifting reek, or ink on parchment with contour lines. Tilt the flat map into a landscape at any time.
 - **Tools:** search (by any name, in any language, with or without accents: "amon sul", "imladris", "dwarrowdelf", "lugburz"), jump to any part of the map, measure a route in miles and leagues, click anywhere for height, district and nearest places, a 50-mile grid, layers, and shareable links (`middle-earth/#f=weathertop&t=TA+3018-10-06`).
 
+### Two battles to play
+
+[`middle-earth/battles/`](middle-earth/battles/) turns two chapters of *The Two Towers* into games of about ten to fifteen minutes each. **Helm's Deep** runs through the night of 3–4 March 3019 in five stages, from the Dike to the Horn of Helm at dawn. **Isengard** is in three stages: the Ents breaking the ring, a flood driven by a small water simulation (dam the Isen, dig a channel, drown the fires), and resisting the Voice of Saruman. A codex of 38 sourced entries covers the places, people, Old English names, real sieges and floods behind them, and where the games depart from the book. Its entries come up as notes during play.
+
 ## Run it
 
 There is no build step. Serve the folder with any static file server and open it:
@@ -123,6 +127,8 @@ middle-earth/js/regions/      the lore, as plain data, one file per region:
 New kinds of pin need a glyph in `icons.js`. New kinds of 3D landmark go in `MODELS` in `landmarks.js`. New ground types are a channel in `heightfield.js` and a colour in `terrain.js`.
 
 **The Two Towers poster map.** [`middle-earth/two-towers.html`](middle-earth/two-towers.html) is a separate, single-file 2D map in ink and watercolour: every place of *The Two Towers* with the routes of each company, made to read at a glance and to print. `node middle-earth/render.js` renders it to images; see [its README](middle-earth/README.md).
+
+**The battles.** [`middle-earth/battles/`](middle-earth/battles/) is a separate page: plain Canvas 2D and Web Audio, ES modules, no build step. A shared core (stage, loop, pointer, particles, synthesised sound, cards and HUD) serves one module per battle plus the codex. See [its README](middle-earth/battles/README.md).
 
 ## Ideas for later phases
 
