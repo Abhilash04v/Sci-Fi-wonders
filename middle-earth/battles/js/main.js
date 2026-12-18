@@ -67,6 +67,8 @@ ui.$('#menu').addEventListener('click', (e) => {
   if (e.target.closest('[data-codex]')) openCodex();
 });
 setDifficulty(difficulty);
+// shown on its own (in a viewer's frame), the page has no atlas beside it to go back to
+if (window.top !== window) ui.$('#menu a.back')?.remove();
 for (const b of document.querySelectorAll('[data-codex]')) b.textContent = `Open the codex: ${ENTRIES.length} entries on the people, places, words and history`;
 
 // the HUD's own buttons
